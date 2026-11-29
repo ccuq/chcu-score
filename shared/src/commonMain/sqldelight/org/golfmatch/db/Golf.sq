@@ -95,7 +95,9 @@ CREATE TABLE game (
     course_name TEXT NOT NULL,
     mode TEXT NOT NULL,
     pair_format TEXT,
-    scoring TEXT NOT NULL DEFAULT 'STROKES'
+    scoring TEXT NOT NULL DEFAULT 'STROKES',
+    -- Horodatage de l'arrêt avant la fin ; null tant que la partie n'est pas arrêtée.
+    stopped_at INTEGER
 );
 
 -- Trous de la partie, figés à sa création, dans l'ordre de jeu.
@@ -156,7 +158,10 @@ allOutcomes:
 SELECT * FROM hole_outcome;
 
 insertGame:
-INSERT INTO game(id, created_at, course_id, course_name, mode, pair_format, scoring) VALUES ?;
+INSERT INTO game(id, created_at, course_id, course_name, mode, pair_format, scoring, stopped_at) VALUES ?;
+
+setGameStopped:
+UPDATE game SET stopped_at = ? WHERE id = ?;
 
 upsertOutcome:
 INSERT OR REPLACE INTO hole_outcome(game_id, hole_order, outcome) VALUES (?, ?, ?);

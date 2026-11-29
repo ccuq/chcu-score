@@ -7,6 +7,8 @@ struct GameView: View {
     let gameId: String
     @State private var hole = -1
     @State private var showCard = false
+    @State private var confirmStop = false
+    @State private var error: String?
 
     var body: some View {
         if let g = model.read({ $0.game(id: gameId) }) {
@@ -33,7 +35,34 @@ struct GameView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showCard = true } label: { Image(systemName: "list.number") }
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        if model.read({ $0.isStopped(g: g) }) {
+                            Button {
+                                error = model.write { _ = try $0.resumeGame(gameId: gameId) }
+                            } label: {
+                                Label("Reprendre la partie", systemImage: "play.circle")
+                            }
+                        } else {
+                            Button(role: .destructive) {
+                                confirmStop = true
+                            } label: {
+                                Label("Arrêter la partie", systemImage: "stop.circle")
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                }
             }
+            .confirmationDialog("Arrêter la partie maintenant ?", isPresented: $confirmStop, titleVisibility: .visible) {
+                Button("Arrêter la partie", role: .destructive) {
+                    error = model.write { _ = try $0.stopGame(gameId: gameId) }
+                }
+            } message: {
+                Text("Le résultat sera figé aux trous déjà joués. Vous pourrez reprendre la partie depuis ce même menu.")
+            }
+            .errorAlert($error)
             .sheet(isPresented: $showCard) {
                 ScorecardView(gameId: gameId)
             }
@@ -94,10 +123,20 @@ struct HoleView: View {
                 }
                 .padding(.top)
 
-                if model.read({ $0.isResultOnly(g: game) }) {
-                    resultButtons
-                } else {
-                    strokeRows
+                let stopped = model.read { $0.isStopped(g: game) }
+                Group {
+                    if model.read({ $0.isResultOnly(g: game) }) {
+                        resultButtons
+                    } else {
+                        strokeRows
+                    }
+                }
+                .disabled(stopped)
+                .opacity(stopped ? 0.5 : 1)
+                if stopped {
+                    Label("Partie arrêtée", systemImage: "stop.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
 
                 Text(model.read { $0.holeResultText(g: game, hole: h) })

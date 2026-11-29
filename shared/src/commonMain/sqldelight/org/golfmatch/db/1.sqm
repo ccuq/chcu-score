@@ -1,0 +1,2 @@
+-- Version 1 → 2 : arrêt d'une partie avant la fin.
+ALTER TABLE game ADD COLUMN stopped_at INTEGER;

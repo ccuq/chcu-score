@@ -67,6 +67,7 @@ class GolfStore(
             val draft = Game(
                 g.id, g.created_at, g.course_id, g.course_name, holes, GameMode.valueOf(g.mode), sides,
                 g.pair_format?.let(PairFormat::valueOf), emptyList(), ScoringMode.valueOf(g.scoring),
+                stoppedAt = g.stopped_at,
             )
             if (draft.scoring == ScoringMode.HOLE_RESULT) {
                 val outcomes = MutableList<HoleOutcome?>(holes.size) { null }
@@ -184,7 +185,7 @@ class GolfStore(
     }
 
     private fun writeGame(g: Game) {
-        q.insertGame(GameRow(g.id, g.createdAt, g.courseId, g.courseName, g.mode.name, g.pairFormat?.name, g.scoring.name))
+        q.insertGame(GameRow(g.id, g.createdAt, g.courseId, g.courseName, g.mode.name, g.pairFormat?.name, g.scoring.name, g.stoppedAt))
         g.holes.forEach { h ->
             q.insertGameHole(
                 GameHoleRow(g.id, h.order.toLong(), h.tour.toLong(), h.loopId, h.loopName, h.number.toLong(), h.par?.toLong(), h.strokeIndex.toLong()),
@@ -202,6 +203,7 @@ class GolfStore(
     @Throws(StoreException::class)
     fun setScore(gameId: String, ball: Int, hole: Int, value: Int?): Game {
         val game = game(gameId) ?: throw StoreException("Partie introuvable.")
+        if (game.isStopped) throw StoreException("Cette partie est arrêtée.")
         if (game.scoring != ScoringMode.STROKES) throw StoreException("Cette partie se note au résultat du trou.")
         if (ball !in game.balls.indices || hole !in game.holes.indices) throw StoreException("Trou ou balle inconnus.")
         if (value == null) q.deleteScore(gameId, ball.toLong(), hole.toLong())
@@ -214,11 +216,30 @@ class GolfStore(
     @Throws(StoreException::class)
     fun setOutcome(gameId: String, hole: Int, value: HoleOutcome?): Game {
         val game = game(gameId) ?: throw StoreException("Partie introuvable.")
+        if (game.isStopped) throw StoreException("Cette partie est arrêtée.")
         if (game.scoring != ScoringMode.HOLE_RESULT) throw StoreException("Cette partie se note en nombre de coups.")
         if (hole !in game.holes.indices) throw StoreException("Trou inconnu.")
         if (value == null) q.deleteOutcome(gameId, hole.toLong()) else q.upsertOutcome(gameId, hole.toLong(), value.name)
         refresh()
         return game(gameId)!!
+    }
+
+    /** Arrête la partie avant la fin : le résultat est figé aux trous joués. */
+    @Throws(StoreException::class)
+    fun stopGame(id: String): Game {
+        game(id) ?: throw StoreException("Partie introuvable.")
+        q.setGameStopped(clock(), id)
+        refresh()
+        return game(id)!!
+    }
+
+    /** Annule l'arrêt : la saisie redevient possible. */
+    @Throws(StoreException::class)
+    fun resumeGame(id: String): Game {
+        game(id) ?: throw StoreException("Partie introuvable.")
+        q.setGameStopped(null, id)
+        refresh()
+        return game(id)!!
     }
 
     fun removeGame(id: String) {

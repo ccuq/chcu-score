@@ -138,4 +138,20 @@ class GolfAppTest {
         assertEquals("9 trous", a.courseSummary(c))
         assertTrue(a.usesLoopSelectors(c))
     }
+
+    @Test
+    fun statutDunePartieArretee() {
+        val a = app()
+        val ch = a.addPlayer("Christophe", "Cuq")
+        val da = a.addPlayer("Daniel", "Noël")
+        val c = a.club()
+        var g = a.startGame(c.id, c.ids(), 1, true, listOf(ch.id), listOf(da.id), 0, false)
+        g = a.setScore(g.id, 0, 0, 2)
+        g = a.setScore(g.id, 1, 0, 3)
+        g = a.stopGame(g.id)
+        assertEquals("Arrêtée · CHCU 1 Up après 1 trou", a.status(g))
+        assertTrue(a.isFinished(g))
+        g = a.resumeGame(g.id)
+        assertEquals("CHCU 1 Up · 17 à jouer", a.status(g))
+    }
 }

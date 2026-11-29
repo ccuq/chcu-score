@@ -87,7 +87,11 @@ data class Game(
     val scoring: ScoringMode = ScoringMode.STROKES,
     /** [ordre du trou] ; utilisé en mode HOLE_RESULT. */
     val outcomes: List<HoleOutcome?> = emptyList(),
+    /** Horodatage de l'arrêt avant la fin ; null si la partie n'a pas été arrêtée. */
+    val stoppedAt: Long? = null,
 ) {
+    val isStopped: Boolean get() = stoppedAt != null
+
     val balls: List<Ball>
         get() {
             val result = mutableListOf<Ball>()

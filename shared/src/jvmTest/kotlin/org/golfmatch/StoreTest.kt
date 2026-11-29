@@ -144,4 +144,42 @@ class StoreTest {
         val copy = store().apply { importJson(s.exportJson()) }
         assertEquals(s.data, copy.data)
     }
+
+    @Test
+    fun arreterEtReprendre() {
+        val s = store()
+        val a = s.addPlayer("Christophe", "Cuq")
+        val b = s.addPlayer("Daniel", "Noël")
+        val course = s.saveCourse(Fixtures.compact.copy(id = ""))
+        val g = s.startGame(course.id, RoundPlan(listOf("R")), GameMode.MATCH_PLAY, listOf(Side(listOf(a.id)), Side(listOf(b.id))))
+        s.setScore(g.id, 0, 0, 2)
+        s.setScore(g.id, 1, 0, 3)
+        val stopped = s.stopGame(g.id)
+        assertTrue(stopped.isStopped)
+        assertFailsWith<StoreException> { s.setScore(g.id, 0, 1, 3) }
+        val copy = store().apply { importJson(s.exportJson()) }
+        assertTrue(copy.game(g.id)!!.isStopped)
+        val resumed = s.resumeGame(g.id)
+        assertTrue(!resumed.isStopped)
+        s.setScore(g.id, 0, 1, 3)
+    }
+
+    @Test
+    fun migrationDepuisLaVersion1() {
+        val file = Files.createTempFile("golfmatch-v1", ".db").toFile().apply { delete(); deleteOnExit() }
+        val url = "jdbc:sqlite:${file.absolutePath}"
+        java.sql.DriverManager.getConnection(url).use { c ->
+            val ddl = javaClass.getResource("/schema-v1.sql")!!.readText()
+            c.createStatement().use { st ->
+                ddl.split(";").filter { it.contains("CREATE") }
+                    .forEach { st.executeUpdate(it) }
+                st.executeUpdate("INSERT INTO game(id, created_at, course_id, course_name, mode, pair_format, scoring) VALUES ('g1', 5, 'c', 'Club', 'STROKE_PLAY', NULL, 'STROKES')")
+                st.executeUpdate("PRAGMA user_version = 1")
+            }
+        }
+        val s = store(url)
+        val g = s.game("g1")!!
+        assertTrue(!g.isStopped)
+        assertEquals("Club", g.courseName)
+    }
 }

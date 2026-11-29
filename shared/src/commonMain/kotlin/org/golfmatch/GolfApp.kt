@@ -282,19 +282,37 @@ class GolfApp(val store: GolfStore) {
         return parts.joinToString(" · ")
     }
 
-    /** État : match play (« CHCU 2 Up · 5 à jouer ») ou classement en stroke play. */
+    /** État : match play (« CHCU 2 Up · 5 à jouer ») ou classement en stroke play ; préfixé si la partie est arrêtée. */
     fun status(g: Game): String {
-        if (isMatchPlay(g)) return g.matchStatus().describe(sideNames(g))
         val names = sideNames(g)
+        if (isMatchPlay(g)) {
+            val s = g.matchStatus()
+            if (!g.isStopped || s.decision != null) return s.describe(names)
+            val after = "après ${s.played} trou${if (s.played > 1) "s" else ""}"
+            return when {
+                s.played == 0 -> "Arrêtée avant le premier trou"
+                s.lead == 0 -> "Arrêtée · égalité $after"
+                else -> "Arrêtée · ${names[if (s.lead > 0) 0 else 1]} ${abs(s.lead)} Up $after"
+            }
+        }
         val ranking = g.strokePlayRanking()
-        if (ranking.all { it.second.holes == 0 }) return "Pas commencé"
-        if (names.size == 1) return "${names[0]} : ${totalText(ranking[0].second)}"
-        return ranking.mapIndexed { i, (side, t) -> "${i + 1}. ${names[side]} ${totalText(t)}" }.joinToString(" · ")
+        val prefix = if (g.isStopped) "Arrêtée · " else ""
+        if (ranking.all { it.second.holes == 0 }) return if (g.isStopped) "Arrêtée avant le premier trou" else "Pas commencé"
+        if (names.size == 1) return "$prefix${names[0]} : ${totalText(ranking[0].second)}"
+        return prefix + ranking.mapIndexed { i, (side, t) -> "${i + 1}. ${names[side]} ${totalText(t)}" }.joinToString(" · ")
     }
 
     fun isFinished(g: Game): Boolean =
-        if (isMatchPlay(g)) g.matchStatus().isFinished
+        g.isStopped || if (isMatchPlay(g)) g.matchStatus().isFinished
         else g.balls.all { b -> g.holes.indices.all { g.score(b.index, it) != null } }
+
+    fun isStopped(g: Game): Boolean = g.isStopped
+
+    @Throws(StoreException::class)
+    fun stopGame(gameId: String): Game = change { store.stopGame(gameId) }
+
+    @Throws(StoreException::class)
+    fun resumeGame(gameId: String): Game = change { store.resumeGame(gameId) }
 
     fun firstIncompleteHole(g: Game): Int = g.firstIncompleteHole()
 
