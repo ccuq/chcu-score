@@ -31,4 +31,9 @@ Cahier des charges V1 validé, logique partagée et stockage SQLite en place et 
 
 ## Licence
 
-[MIT](LICENSE)
+Le code source est disponible, mais pas pour un usage commercial :
+
+- **code** : [PolyForm Noncommercial 1.0.0](LICENSE.md) ;
+- **documentation et icône** : [CC BY-NC 4.0](LICENSE-docs.md).
+
+Usage personnel, modification et partage sont libres dans ce cadre. Ce n'est donc pas un logiciel « open source » au sens de l'OSI, qui exclut les restrictions d'usage.

@@ -2,7 +2,7 @@
 
 Appli mobile de saisie de score en match play, conçue pour un club compact 9 trous par 3, d'abord sur iPhone puis sur Android.
 
-Choix technique : Kotlin Multiplatform, avec la logique partagée et des écrans natifs (SwiftUI sur iPhone et Apple Watch, Jetpack Compose sur Android). Projet open source : dépôt GitHub public ccuq/chcu-score, licence MIT. Installation sur iPhone via Xcode avec un Apple ID gratuit (réinstallation tous les 7 jours, données conservées).
+Choix technique : Kotlin Multiplatform, avec la logique partagée et des écrans natifs (SwiftUI sur iPhone et Apple Watch, Jetpack Compose sur Android). Code source disponible sur le dépôt GitHub public ccuq/chcu-score, pour un usage non commercial : licence PolyForm Noncommercial 1.0.0 pour le code, CC BY-NC 4.0 pour la documentation et l'icône. Installation sur iPhone via Xcode avec un Apple ID gratuit (réinstallation tous les 7 jours, données conservées).
 
 ## Joueurs
 - Fiche : prénom, nom, index, code de 2 à 4 lettres (modifiable), couleur, e-mail et téléphone facultatifs.

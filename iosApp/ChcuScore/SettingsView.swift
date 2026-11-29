@@ -35,6 +35,7 @@ struct SettingsView: View {
                 Section("À propos") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
                     Link("Code source sur GitHub", destination: URL(string: "https://github.com/ccuq/chcu-score")!)
+                    LabeledContent("Licence", value: "PolyForm Noncommercial 1.0.0")
                 }
             }
             .navigationTitle("Réglages")
