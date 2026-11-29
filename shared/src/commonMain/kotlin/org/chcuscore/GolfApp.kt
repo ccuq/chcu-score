@@ -49,6 +49,8 @@ class CardRow(
     /** Index de la colonne gagnante du trou (match play), -1 sinon. */
     val winnerColumn: Int,
     val isTotal: Boolean,
+    /** État du match play après ce trou (« CHCU 1 Up », « Égalité »…), vide sinon. */
+    val match: String = "",
 )
 
 class CardSection(val title: String, val rows: List<CardRow>)
@@ -320,6 +322,9 @@ class GolfApp(val store: GolfStore) {
 
     fun isStopped(g: Game): Boolean = g.isStopped
 
+    /** Vrai si le match play est joué avant la fin (ex. 3 & 2) : on peut terminer ou continuer hors match. */
+    fun isMatchDecided(g: Game): Boolean = isMatchPlay(g) && g.matchStatus().decision != null
+
     /** Change la date et l'heure de la partie (ms depuis 1970). */
     @Throws(StoreException::class)
     fun setGameDate(gameId: String, playedAt: Long): Game = change { store.setGameDate(gameId, playedAt) }
@@ -417,7 +422,8 @@ class GolfApp(val store: GolfStore) {
         tours.forEach { (tour, holes) ->
             val title = if (multiTour) "Tour ${tour + 1} · ${holes.map { it.loopName }.distinct().joinToString(" / ")}"
             else holes.map { it.loopName }.distinct().joinToString(" / ")
-            val rows = holes.map { h -> holeRow(g, h) }.toMutableList()
+            val progress = matchProgress(g)
+            val rows = holes.map { h -> holeRow(g, h, progress[h.order]) }.toMutableList()
             if (!isResultOnly(g)) rows += totalRow(g, "Total", tour)
             sections += CardSection(title, rows)
         }
@@ -425,7 +431,35 @@ class GolfApp(val store: GolfStore) {
         return sections
     }
 
-    private fun holeRow(g: Game, h: PlayedHole): CardRow {
+    /** État du match play après chaque trou, dans l'ordre de jeu ; vide pour un trou non joué. */
+    fun matchProgress(g: Game): List<String> {
+        if (!isMatchPlay(g)) return g.holes.map { "" }
+        val names = sideNames(g)
+        val total = g.holes.size
+        var lead = 0
+        var played = 0
+        var decided = false
+        return g.holes.indices.map { h ->
+            val r = g.holeResult(h) ?: return@map ""
+            if (decided) return@map "Hors match"
+            played++
+            if (r is HoleResult.Won) lead += if (r.side == 0) 1 else -1
+            val remaining = total - played
+            val leader = names[if (lead > 0) 0 else 1]
+            when {
+                abs(lead) > remaining -> {
+                    decided = true
+                    if (remaining == 0) "$leader gagne ${abs(lead)} Up" else "$leader gagne ${abs(lead)} & $remaining"
+                }
+                lead == 0 && remaining == 0 -> "Match nul"
+                lead == 0 -> "Égalité"
+                abs(lead) == remaining -> "$leader ${abs(lead)} Up · dormie"
+                else -> "$leader ${abs(lead)} Up"
+            }
+        }
+    }
+
+    private fun holeRow(g: Game, h: PlayedHole, match: String): CardRow {
         val winner = holeWinner(g, h.order)
         val cells: List<String>
         val winnerColumn: Int
@@ -445,7 +479,7 @@ class GolfApp(val store: GolfStore) {
                 g.ballsOf(winner).minByOrNull { g.score(it.index, h.order) ?: Int.MAX_VALUE }?.index ?: -1
             } else -1
         }
-        return CardRow(h.number.toString(), h.par?.toString() ?: "", cells, winnerColumn, false)
+        return CardRow(h.number.toString(), h.par?.toString() ?: "", cells, winnerColumn, false, match)
     }
 
     private fun totalRow(g: Game, label: String, tour: Int?): CardRow {
@@ -471,7 +505,7 @@ class GolfApp(val store: GolfStore) {
             section.rows.forEach { row ->
                 val label = if (row.isTotal) row.label else "Trou ${row.label}"
                 val values = row.cells.mapIndexed { i, v -> "${columns[i]} $v" }.joinToString(", ")
-                lines += "$label : $values"
+                lines += if (row.match.isEmpty()) "$label : $values" else "$label : $values · ${row.match}"
             }
             lines += ""
         }

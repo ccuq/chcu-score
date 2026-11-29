@@ -111,6 +111,7 @@ struct ScorecardContent: View {
     var body: some View {
         let columns = model.read { $0.cardColumns(g: game) }
         let sections = model.read { $0.scorecard(g: game) }
+        let isMatch = model.read { $0.isMatchPlay(g: game) }
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.read { $0.status(g: game) }).font(.title3.bold())
@@ -120,12 +121,12 @@ struct ScorecardContent: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             ForEach(sections.indices, id: \.self) { i in
-                section(sections[i], columns: columns)
+                section(sections[i], columns: columns, showMatch: isMatch)
             }
         }
     }
 
-    private func section(_ s: CardSection, columns: [String]) -> some View {
+    private func section(_ s: CardSection, columns: [String], showMatch: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(s.title).font(.headline)
             Grid(alignment: .center, horizontalSpacing: 6, verticalSpacing: 6) {
@@ -134,6 +135,9 @@ struct ScorecardContent: View {
                     Text("Par")
                     ForEach(columns.indices, id: \.self) { c in
                         Text(columns[c]).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    if showMatch {
+                        Text("Match").gridColumnAlignment(.leading)
                     }
                 }
                 .font(.caption.bold())
@@ -154,6 +158,14 @@ struct ScorecardContent: View {
                                         Capsule().fill(Color.green.opacity(0.25))
                                     }
                                 }
+                        }
+                        if showMatch {
+                            Text(row.match)
+                                .font(.caption)
+                                .foregroundStyle(row.match == "Hors match" ? .secondary : .primary)
+                                .lineLimit(2)
+                                .minimumScaleFactor(0.7)
+                                .frame(minWidth: 90, alignment: .leading)
                         }
                     }
                     .font(row.isTotal ? .subheadline.bold() : .body)

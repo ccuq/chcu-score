@@ -167,13 +167,20 @@ struct HoleView: View {
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
 
-                if isLast && !model.read({ $0.isStopped(g: game) }) {
+                let decided = model.read { $0.isMatchDecided(g: game) }
+                if (isLast || decided) && !model.read({ $0.isStopped(g: game) }) {
                     Button(action: onFinish) {
                         Label("Terminer la partie", systemImage: "flag.checkered")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.bordered)
                     .controlSize(.large)
+                    if decided && !isLast {
+                        Text("Le match est joué. Vous pouvez aussi continuer pour noter les coups des trous restants.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
                 }
             }
             .padding()

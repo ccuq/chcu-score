@@ -197,4 +197,39 @@ class GolfAppTest {
         g = a.stopGame(g.id)
         assertEquals("Match nul", a.status(g))
     }
+
+    @Test
+    fun matchJoueAvantLaFin() {
+        val a = app()
+        val ch = a.addPlayer("Christophe", "Cuq")
+        val da = a.addPlayer("Daniel", "Noël")
+        val c = a.club()
+        var g = a.startGame(c.id, c.ids().take(1), 1, true, listOf(ch.id), listOf(da.id), 0, false, 0L)
+        repeat(4) { h -> g = a.setScore(g.id, 0, h, 2); g = a.setScore(g.id, 1, h, 3) }
+        assertTrue(!a.isMatchDecided(g)) // 4 Up, 5 à jouer
+        g = a.setScore(g.id, 0, 4, 2); g = a.setScore(g.id, 1, 4, 3)
+        assertTrue(a.isMatchDecided(g)) // 5 & 4
+        // Hors match : on continue à noter les coups.
+        g = a.setScore(g.id, 0, 5, 4)
+        g = a.stopGame(g.id)
+        assertEquals("CHCU gagne 5 & 4", a.status(g))
+    }
+
+    @Test
+    fun etatDuMatchApresChaqueTrou() {
+        val a = app()
+        val ch = a.addPlayer("Christophe", "Cuq")
+        val da = a.addPlayer("Daniel", "Noël")
+        val c = a.club()
+        var g = a.startGame(c.id, c.ids().take(1), 1, true, listOf(ch.id), listOf(da.id), 0, false, 0L)
+        val coups = listOf(2 to 3, 3 to 3, 4 to 3, 2 to 3, 2 to 3, 2 to 3, 2 to 3, 3 to 2)
+        coups.forEachIndexed { h, (x, y) -> g = a.setScore(g.id, 0, h, x); g = a.setScore(g.id, 1, h, y) }
+        assertEquals(
+            listOf("CHCU 1 Up", "CHCU 1 Up", "Égalité", "CHCU 1 Up", "CHCU 2 Up", "CHCU 3 Up · dormie",
+                "CHCU gagne 4 & 2", "Hors match", ""),
+            a.matchProgress(g),
+        )
+        assertEquals("CHCU 1 Up", a.scorecard(g)[0].rows[0].match)
+        assertTrue(a.shareText(g, "29/11/2026").contains("Trou 1 : CHCU 2, DANO 3 · CHCU 1 Up"))
+    }
 }
