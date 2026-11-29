@@ -149,7 +149,7 @@ class GolfAppTest {
         g = a.setScore(g.id, 0, 0, 2)
         g = a.setScore(g.id, 1, 0, 3)
         g = a.stopGame(g.id)
-        assertEquals("Arrêtée · CHCU 1 Up après 1 trou", a.status(g))
+        assertEquals("Terminée · CHCU 1 Up après 1 trou", a.status(g))
         assertTrue(a.isFinished(g))
         g = a.resumeGame(g.id)
         assertEquals("CHCU 1 Up · 17 à jouer", a.status(g))

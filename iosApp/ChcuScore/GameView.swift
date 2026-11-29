@@ -53,7 +53,7 @@ struct GameView: View {
                             Button(role: .destructive) {
                                 confirmStop = true
                             } label: {
-                                Label("Arrêter la partie", systemImage: "stop.circle")
+                                Label("Terminer la partie", systemImage: "flag.checkered")
                             }
                         }
                     } label: {
@@ -61,8 +61,8 @@ struct GameView: View {
                     }
                 }
             }
-            .confirmationDialog("Arrêter la partie maintenant ?", isPresented: $confirmStop, titleVisibility: .visible) {
-                Button("Arrêter la partie", role: .destructive) {
+            .confirmationDialog("Terminer la partie maintenant ?", isPresented: $confirmStop, titleVisibility: .visible) {
+                Button("Terminer la partie", role: .destructive) {
                     error = model.write { _ = try $0.stopGame(gameId: gameId) }
                 }
             } message: {
@@ -144,7 +144,7 @@ struct HoleView: View {
                 .disabled(stopped)
                 .opacity(stopped ? 0.5 : 1)
                 if stopped {
-                    Label("Partie arrêtée", systemImage: "stop.circle")
+                    Label("Partie terminée", systemImage: "flag.checkered")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }

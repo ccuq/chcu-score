@@ -205,7 +205,7 @@ class GolfStore(
     @Throws(StoreException::class)
     fun setScore(gameId: String, ball: Int, hole: Int, value: Int?): Game {
         val game = game(gameId) ?: throw StoreException("Partie introuvable.")
-        if (game.isStopped) throw StoreException("Cette partie est arrêtée.")
+        if (game.isStopped) throw StoreException("Cette partie est terminée.")
         if (game.scoring != ScoringMode.STROKES) throw StoreException("Cette partie se note au résultat du trou.")
         if (ball !in game.balls.indices || hole !in game.holes.indices) throw StoreException("Trou ou balle inconnus.")
         if (value == null) q.deleteScore(gameId, ball.toLong(), hole.toLong())
@@ -218,7 +218,7 @@ class GolfStore(
     @Throws(StoreException::class)
     fun setOutcome(gameId: String, hole: Int, value: HoleOutcome?): Game {
         val game = game(gameId) ?: throw StoreException("Partie introuvable.")
-        if (game.isStopped) throw StoreException("Cette partie est arrêtée.")
+        if (game.isStopped) throw StoreException("Cette partie est terminée.")
         if (game.scoring != ScoringMode.HOLE_RESULT) throw StoreException("Cette partie se note en nombre de coups.")
         if (hole !in game.holes.indices) throw StoreException("Trou inconnu.")
         if (value == null) q.deleteOutcome(gameId, hole.toLong()) else q.upsertOutcome(gameId, hole.toLong(), value.name)

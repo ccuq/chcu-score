@@ -49,7 +49,7 @@ Un code saisi à la main et déjà pris est refusé de la même façon.
 - Calculs en brut uniquement, en match play comme en stroke play.
 - État du match affiché en permanence : égalité, x Up, dormie, match gagné x & y.
 - Une fois le match joué, les trous restants peuvent être saisis pour le total de coups.
-- La partie peut être arrêtée avant la fin, après confirmation : le résultat est figé aux trous joués (« Arrêtée · CHCU 1 Up après 7 trous ») et la saisie est bloquée. L'arrêt peut être annulé pour reprendre la partie.
+- La partie peut être terminée avant la fin, après confirmation : le résultat est figé aux trous joués (« Terminée · CHCU 1 Up après 7 trous ») et la saisie est bloquée. On peut la reprendre ensuite si besoin.
 
 ## Fin de partie
 - Résultat (match play, ou classement en stroke play) et carte de score : coups trou par trou, totaux par tour et total général, écart au par.

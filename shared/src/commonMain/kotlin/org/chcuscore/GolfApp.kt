@@ -293,7 +293,7 @@ class GolfApp(val store: GolfStore) {
         return parts.joinToString(" · ")
     }
 
-    /** État : match play (« CHCU 2 Up · 5 à jouer ») ou classement en stroke play ; préfixé si la partie est arrêtée. */
+    /** État : match play (« CHCU 2 Up · 5 à jouer ») ou classement en stroke play ; préfixé si la partie a été terminée avant la fin. */
     fun status(g: Game): String {
         val names = sideNames(g)
         if (isMatchPlay(g)) {
@@ -301,14 +301,14 @@ class GolfApp(val store: GolfStore) {
             if (!g.isStopped || s.decision != null) return s.describe(names)
             val after = "après ${s.played} trou${if (s.played > 1) "s" else ""}"
             return when {
-                s.played == 0 -> "Arrêtée avant le premier trou"
-                s.lead == 0 -> "Arrêtée · égalité $after"
-                else -> "Arrêtée · ${names[if (s.lead > 0) 0 else 1]} ${abs(s.lead)} Up $after"
+                s.played == 0 -> "Terminée avant le premier trou"
+                s.lead == 0 -> "Terminée · égalité $after"
+                else -> "Terminée · ${names[if (s.lead > 0) 0 else 1]} ${abs(s.lead)} Up $after"
             }
         }
         val ranking = g.strokePlayRanking()
-        val prefix = if (g.isStopped) "Arrêtée · " else ""
-        if (ranking.all { it.second.holes == 0 }) return if (g.isStopped) "Arrêtée avant le premier trou" else "Pas commencé"
+        val prefix = if (g.isStopped) "Terminée · " else ""
+        if (ranking.all { it.second.holes == 0 }) return if (g.isStopped) "Terminée avant le premier trou" else "Pas commencé"
         if (names.size == 1) return "$prefix${names[0]} : ${totalText(ranking[0].second)}"
         return prefix + ranking.mapIndexed { i, (side, t) -> "${i + 1}. ${names[side]} ${totalText(t)}" }.joinToString(" · ")
     }
