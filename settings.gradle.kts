@@ -1,4 +1,4 @@
-rootProject.name = "golfmatch"
+rootProject.name = "chcu-score"
 
 pluginManagement {
     repositories {

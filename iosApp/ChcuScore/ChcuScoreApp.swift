@@ -2,7 +2,7 @@ import SwiftUI
 import Shared
 
 @main
-struct GolfMatchApp: App {
+struct ChcuScoreApp: App {
     @State private var model = AppModel()
 
     var body: some Scene {

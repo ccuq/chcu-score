@@ -1,4 +1,4 @@
-package org.golfmatch
+package org.chcuscore
 
 import kotlin.math.abs
 import kotlin.uuid.ExperimentalUuidApi
@@ -456,7 +456,7 @@ class GolfApp(val store: GolfStore) {
     private fun playersOf(g: Game): List<Player> = g.sides.flatMap { it.playerIds }.mapNotNull(store::player)
 
     fun shareText(g: Game, dateText: String): String {
-        val lines = mutableListOf("GolfMatch – ${g.courseName}, $dateText", formatLabel(g), "", status(g), "")
+        val lines = mutableListOf("CHCU Score – ${g.courseName}, $dateText", formatLabel(g), "", status(g), "")
         val columns = cardColumns(g)
         scorecard(g).forEach { section ->
             lines += section.title

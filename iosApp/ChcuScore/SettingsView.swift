@@ -34,12 +34,12 @@ struct SettingsView: View {
                 }
                 Section("À propos") {
                     LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "")
-                    Link("Code source sur GitHub", destination: URL(string: "https://github.com/ccuq/golfmatch")!)
+                    Link("Code source sur GitHub", destination: URL(string: "https://github.com/ccuq/chcu-score")!)
                 }
             }
             .navigationTitle("Réglages")
             .fileExporter(isPresented: $exporting, document: document, contentType: .json,
-                          defaultFilename: "golfmatch-\(Date().formatted(.iso8601.year().month().day()))") { result in
+                          defaultFilename: "chcu-score-\(Date().formatted(.iso8601.year().month().day()))") { result in
                 if case .success = result { message = "Sauvegarde enregistrée." }
                 if case .failure(let e) = result { error = e.localizedDescription }
             }

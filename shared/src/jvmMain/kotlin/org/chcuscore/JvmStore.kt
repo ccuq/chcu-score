@@ -1,7 +1,7 @@
-package org.golfmatch
+package org.chcuscore
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import org.golfmatch.db.GolfDatabase
+import org.chcuscore.db.GolfDatabase
 import java.util.Properties
 
 /** Base SQLite sur la JVM : fichier si `path` est donné, sinon en mémoire (tests). */

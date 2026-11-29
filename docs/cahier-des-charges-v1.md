@@ -1,4 +1,4 @@
-# GolfMatch – cahier des charges V1
+# CHCU Score – cahier des charges V1
 
 Appli mobile de saisie de score en match play, conçue pour un club compact 9 trous par 3, d'abord sur iPhone puis sur Android.
 

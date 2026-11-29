@@ -75,7 +75,7 @@ struct ScorecardView: View {
     private func composerView(_ kind: Composer, game g: Game) -> some View {
         let text = shareText(g)
         let image = renderImage(g)?.pngData()
-        let subject = "GolfMatch – \(model.read { $0.gameTitle(g: g) })"
+        let subject = "CHCU Score – \(model.read { $0.gameTitle(g: g) })"
         switch kind {
         case .mail:
             MailComposer(recipients: model.read { $0.emailsOf(g: g) }, subject: subject,

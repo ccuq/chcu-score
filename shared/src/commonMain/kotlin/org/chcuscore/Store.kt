@@ -1,18 +1,18 @@
-package org.golfmatch
+package org.chcuscore
 
 import app.cash.sqldelight.db.SqlDriver
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
-import org.golfmatch.db.GolfDatabase
+import org.chcuscore.db.GolfDatabase
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
-import org.golfmatch.db.Course as CourseRow
-import org.golfmatch.db.Course_loop as LoopRow
-import org.golfmatch.db.Game as GameRow
-import org.golfmatch.db.Game_hole as GameHoleRow
-import org.golfmatch.db.Game_side as GameSideRow
-import org.golfmatch.db.Hole as HoleRow
-import org.golfmatch.db.Player as PlayerRow
+import org.chcuscore.db.Course as CourseRow
+import org.chcuscore.db.Course_loop as LoopRow
+import org.chcuscore.db.Game as GameRow
+import org.chcuscore.db.Game_hole as GameHoleRow
+import org.chcuscore.db.Game_side as GameSideRow
+import org.chcuscore.db.Hole as HoleRow
+import org.chcuscore.db.Player as PlayerRow
 
 /** Ensemble des données de l'appli ; c'est le format du fichier d'export/import (JSON). */
 @Serializable

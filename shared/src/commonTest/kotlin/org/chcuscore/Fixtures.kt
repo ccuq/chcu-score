@@ -1,4 +1,4 @@
-package org.golfmatch
+package org.chcuscore
 
 /** Club de test : boucles de 9 trous Rouge et Jaune (classement de 1 à 9 chacune), tous par 3. */
 object Fixtures {

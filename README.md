@@ -1,4 +1,4 @@
-# GolfMatch
+# CHCU Score
 
 Appli mobile de saisie de score de golf, pensée d'abord pour le **match play** sur les petits parcours (compacts, 9 trous, départs en shotgun).
 

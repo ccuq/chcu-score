@@ -41,7 +41,7 @@ kotlin {
 sqldelight {
     databases {
         create("GolfDatabase") {
-            packageName.set("org.golfmatch.db")
+            packageName.set("org.chcuscore.db")
         }
     }
 }

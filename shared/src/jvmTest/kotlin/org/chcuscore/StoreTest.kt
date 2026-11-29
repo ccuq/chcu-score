@@ -1,7 +1,7 @@
-package org.golfmatch
+package org.chcuscore
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
-import org.golfmatch.db.GolfDatabase
+import org.chcuscore.db.GolfDatabase
 import java.nio.file.Files
 import java.util.Properties
 import kotlin.test.Test
@@ -22,7 +22,7 @@ class StoreTest {
 
     @Test
     fun donneesConserveesEntreDeuxOuvertures() {
-        val file = Files.createTempFile("golfmatch", ".db").toFile().apply { delete(); deleteOnExit() }
+        val file = Files.createTempFile("chcuscore", ".db").toFile().apply { delete(); deleteOnExit() }
         val url = "jdbc:sqlite:${file.absolutePath}"
         val s = store(url)
         val a = s.addPlayer("Christophe", "Cuq")
@@ -166,7 +166,7 @@ class StoreTest {
 
     @Test
     fun migrationDepuisLaVersion1() {
-        val file = Files.createTempFile("golfmatch-v1", ".db").toFile().apply { delete(); deleteOnExit() }
+        val file = Files.createTempFile("chcuscore-v1", ".db").toFile().apply { delete(); deleteOnExit() }
         val url = "jdbc:sqlite:${file.absolutePath}"
         java.sql.DriverManager.getConnection(url).use { c ->
             val ddl = javaClass.getResource("/schema-v1.sql")!!.readText()

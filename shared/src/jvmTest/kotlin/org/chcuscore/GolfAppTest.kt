@@ -1,4 +1,4 @@
-package org.golfmatch
+package org.chcuscore
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
