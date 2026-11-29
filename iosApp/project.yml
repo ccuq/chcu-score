@@ -37,7 +37,7 @@ targets:
         # (vide si elle n'est pas définie : il faut alors choisir l'équipe dans Xcode).
         DEVELOPMENT_TEAM: ${GOLFMATCH_TEAM}
         GENERATE_INFOPLIST_FILE: YES
-        INFOPLIST_KEY_CFBundleDisplayName: CHCU Golf
+        INFOPLIST_KEY_CFBundleDisplayName: CHCU Score
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
