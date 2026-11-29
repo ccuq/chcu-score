@@ -52,6 +52,7 @@ Un code saisi à la main et déjà pris est refusé de la même façon.
 - La partie peut être terminée avant la fin, après confirmation : le résultat est figé aux trous joués (« Terminée · CHCU 1 Up après 7 trous ») et la saisie est bloquée. On peut la reprendre ensuite si besoin.
 
 ## Fin de partie
+- Sur le dernier trou, un bouton « Terminer la partie » (sous « Carte de score ») termine la partie d'un appui et ramène à la liste des parties.
 - Résultat (match play, ou classement en stroke play) et carte de score : coups trou par trou, totaux par tour et total général, écart au par.
 - Envoi facultatif par mail ou par message aux joueurs dont les coordonnées sont renseignées : texte (résultat et scores trou par trou) accompagné d'une image de la carte.
 - Historique de toutes les parties.
