@@ -26,6 +26,8 @@ open GolfMatch.xcodeproj
 ## 3. Lancer sur l'iPhone
 
 1. Dans Xcode, cliquer sur le projet **GolfMatch** > cible **GolfMatch** > onglet **Signing & Capabilities** : choisir sa *Personal Team*.
+   Pour ne pas avoir à la re-choisir après chaque `xcodegen`, relever son identifiant d'équipe (Build Settings > rechercher « Development Team », 10 caractères) et l'ajouter à son `~/.zshrc` :
+   `export GOLFMATCH_TEAM=XXXXXXXXXX`
    Si Xcode refuse l'identifiant `io.github.ccuq.golfmatch`, le modifier (par exemple en ajoutant ses initiales à la fin).
 2. Brancher l'iPhone, le choisir en haut de la fenêtre comme destination, puis cliquer sur ▶ (⌘R).
 3. Au premier lancement : sur l'iPhone, Réglages > Général > VPN et gestion de l'appareil > faire confiance au développeur.

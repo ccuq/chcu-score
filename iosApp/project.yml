@@ -33,6 +33,9 @@ targets:
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
+        # Équipe de signature, lue dans la variable d'environnement GOLFMATCH_TEAM au moment de `xcodegen`
+        # (vide si elle n'est pas définie : il faut alors choisir l'équipe dans Xcode).
+        DEVELOPMENT_TEAM: ${GOLFMATCH_TEAM}
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: GolfMatch
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

@@ -51,7 +51,7 @@ struct CoursesView: View {
     }
 
     private func newCourse(kind: Int32) {
-        editing = CourseEdit(draft: model.read { $0.newCourseDraft(kind: kind, name: "") })
+        editing = CourseEdit(draft: model.read { $0.createCourseDraft(kind: kind, name: "") })
     }
 }
 

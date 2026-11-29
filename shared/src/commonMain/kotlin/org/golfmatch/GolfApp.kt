@@ -107,8 +107,11 @@ class GolfApp(val store: GolfStore) {
         CourseLayout.EIGHTEEN -> "18 trous"
     }
 
-    /** Nouveau parcours : par 3 partout et classement HCP provisoire, à corriger. */
-    fun newCourseDraft(kind: Int, name: String): CourseDraft {
+    /**
+     * Nouveau parcours : par 3 partout et classement HCP provisoire, à corriger.
+     * (Pas de nom commençant par « new » : Objective-C le réserve et Kotlin le renommerait côté Swift.)
+     */
+    fun createCourseDraft(kind: Int, name: String): CourseDraft {
         fun loop(id: String, loopName: String, first: Int, si: (Int) -> Int) =
             LoopDraft(id, loopName, (0 until 9).map { HoleDraft(first + it, 3, si(it)) })
         val loops = when (kind) {

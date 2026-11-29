@@ -12,13 +12,13 @@ class GolfAppTest {
     private fun GolfApp.addPlayer(first: String, last: String, email: String = "") =
         savePlayer("", first, last, proposeCode(first, last, ""), "", "#336699", email, "")
 
-    private fun GolfApp.club(): Course = saveCourse(newCourseDraft(1, "Compact"))
+    private fun GolfApp.club(): Course = saveCourse(createCourseDraft(1, "Compact"))
 
     @Test
     fun parcoursParDefautEnregistrable() {
         val a = app()
         listOf(0, 1, 2).forEach { kind ->
-            val d = a.newCourseDraft(kind, "P$kind")
+            val d = a.createCourseDraft(kind, "P$kind")
             assertEquals(emptyList(), a.draftErrors(d))
             a.saveCourse(d)
         }
@@ -28,7 +28,7 @@ class GolfAppTest {
     @Test
     fun brouillonAvecClassementEnDouble() {
         val a = app()
-        val d = a.newCourseDraft(1, "Compact")
+        val d = a.createCourseDraft(1, "Compact")
         d.loops[1].holes[0].strokeIndex = 1
         assertTrue(a.draftErrors(d).any { it.contains("plusieurs trous") })
         assertFailsWith<StoreException> { a.saveCourse(d) }
@@ -37,7 +37,7 @@ class GolfAppTest {
     @Test
     fun modifierUnParcoursConserveLesValeurs() {
         val a = app()
-        val d = a.newCourseDraft(1, "Compact")
+        val d = a.createCourseDraft(1, "Compact")
         d.loops[0].slopeText = "80"
         d.loops[0].sssText = "27,5"
         d.loops[0].holes[2].par = 0
