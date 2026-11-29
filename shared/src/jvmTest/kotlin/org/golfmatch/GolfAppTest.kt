@@ -1,0 +1,117 @@
+package org.golfmatch
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class GolfAppTest {
+
+    private fun app() = GolfApp(createJvmStore(clock = { 0L }))
+
+    private fun GolfApp.addPlayer(first: String, last: String, email: String = "") =
+        savePlayer("", first, last, proposeCode(first, last, ""), "", "#336699", email, "")
+
+    private fun GolfApp.club(): Course = saveCourse(newCourseDraft(1, "Compact"))
+
+    @Test
+    fun parcoursParDefautEnregistrable() {
+        val a = app()
+        listOf(0, 1, 2).forEach { kind ->
+            val d = a.newCourseDraft(kind, "P$kind")
+            assertEquals(emptyList(), a.draftErrors(d))
+            a.saveCourse(d)
+        }
+        assertEquals(3, a.courses().size)
+    }
+
+    @Test
+    fun brouillonAvecClassementEnDouble() {
+        val a = app()
+        val d = a.newCourseDraft(1, "Compact")
+        d.loops[1].holes[0].strokeIndex = 1
+        assertTrue(a.draftErrors(d).any { it.contains("plusieurs trous") })
+        assertFailsWith<StoreException> { a.saveCourse(d) }
+    }
+
+    @Test
+    fun modifierUnParcoursConserveLesValeurs() {
+        val a = app()
+        val d = a.newCourseDraft(1, "Compact")
+        d.loops[0].slopeText = "80"
+        d.loops[0].sssText = "27,5"
+        d.loops[0].holes[2].par = 0
+        val c = a.saveCourse(d)
+        val again = a.editCourseDraft(c)
+        assertEquals("80", again.loops[0].slopeText)
+        assertEquals("27.5", again.loops[0].sssText)
+        assertEquals(0, again.loops[0].holes[2].par)
+    }
+
+    @Test
+    fun partieMatchPlayEtCarte() {
+        val a = app()
+        val ch = a.addPlayer("Christophe", "Cuq", "c@example.org")
+        val da = a.addPlayer("Daniel", "Noël")
+        val c = a.club()
+        assertEquals((1..9).toList(), a.startHoleOptions(c.id, listOf("R", "J")))
+        var g = a.startGame(c.id, listOf("R", "J"), 3, true, listOf(ch.id), listOf(da.id), 0, false)
+        assertEquals("Trou 3 · Rouge", a.holeTitle(g, 0))
+        assertEquals("Trou 3 · Jaune", a.holeTitle(g, 9))
+        assertEquals("1/18 · tour 1 · par 3", a.holeSubtitle(g, 0))
+        g = a.setScore(g.id, 0, 0, 2)
+        g = a.setScore(g.id, 1, 0, 3)
+        assertEquals("CHCU gagne le trou", a.holeResultText(g, 0))
+        assertEquals("CHCU 1 Up · 17 à jouer", a.status(g))
+        assertEquals(listOf("2 (−1)", "3 (par)"), a.sideTotalTexts(g))
+        val card = a.scorecard(g)
+        assertEquals(3, card.size) // deux tours + total partie
+        assertEquals(0, card[0].rows[0].winnerColumn)
+        assertEquals(listOf("c@example.org"), a.emailsOf(g))
+        assertTrue(a.shareText(g, "29/11/2026").contains("CHCU 1 Up"))
+        assertEquals("Match play · 18 trous (Rouge + Jaune) · départ du 3", a.formatLabel(g))
+    }
+
+    @Test
+    fun scrambleAuResultat() {
+        val a = app()
+        val ids = listOf("Christophe" to "Cuq", "Daniel" to "Noël", "Paul" to "Martin", "Jean-Pierre" to "Martin")
+            .map { (f, l) -> a.addPlayer(f, l).id }
+        val c = a.club()
+        var g = a.startGame(c.id, listOf("R"), 1, true, ids.take(2), ids.drop(2), 1, true)
+        assertEquals(listOf("CHCU & DANO", "PAMA & JPMA"), a.cardColumns(g))
+        g = a.setOutcome(g.id, 0, 1)
+        assertEquals("PAMA & JPMA 1 Up · 8 à jouer", a.status(g))
+        assertEquals(listOf("", "✓"), a.scorecard(g)[0].rows[0].cells)
+        g = a.setOutcome(g.id, 0, -1)
+        assertEquals(-1, a.outcomeValue(g, 0))
+    }
+
+    @Test
+    fun strokePlayAPlusieurs() {
+        val a = app()
+        val ids = listOf("Christophe" to "Cuq", "Daniel" to "Noël", "Paul" to "Martin").map { (f, l) -> a.addPlayer(f, l).id }
+        val c = a.club()
+        var g = a.startGame(c.id, listOf("J"), 1, false, ids, emptyList(), 0, false)
+        g = a.setScore(g.id, 0, 0, 4)
+        g = a.setScore(g.id, 1, 0, 2)
+        g = a.setScore(g.id, 2, 0, 3)
+        assertEquals("1. DANO 2 (−1) · 2. PAMA 3 (par) · 3. CHCU 4 (+1)", a.status(g))
+    }
+
+    @Test
+    fun revisionIncrementee() {
+        val a = app()
+        val before = a.revision
+        a.addPlayer("Christophe", "Cuq")
+        assertTrue(a.revision > before)
+    }
+
+    @Test
+    fun indexSaisi() {
+        val a = app()
+        val p = a.savePlayer("", "Christophe", "Cuq", "CHCU", "18,4", "#000000", "", "")
+        assertEquals("18.4", a.indexText(p))
+        assertFailsWith<StoreException> { a.savePlayer("", "Paul", "Martin", "PAMA", "abc", "#000000", "", "") }
+    }
+}

@@ -11,3 +11,6 @@ fun createIosStore(): GolfStore =
         NativeSqliteDriver(GolfDatabase.Schema, "golfmatch.db"),
         clock = { (NSDate().timeIntervalSince1970 * 1000).toLong() },
     )
+
+/** Point d'entrée de l'appli iPhone. */
+fun createGolfApp(): GolfApp = GolfApp(createIosStore())

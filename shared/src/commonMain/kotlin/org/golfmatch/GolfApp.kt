@@ -1,0 +1,452 @@
+package org.golfmatch
+
+import kotlin.math.abs
+
+/*
+ * Façade pour les écrans (SwiftUI et Jetpack Compose).
+ * Elle n'expose que des types simples (String, Int, Boolean, listes) pour rester
+ * facile à appeler depuis Swift : 0 ou -1 tiennent lieu de « vide » là où Kotlin aurait un null.
+ */
+
+// ---- Brouillons modifiables par les écrans ----
+
+class HoleDraft(val number: Int, var par: Int, var strokeIndex: Int)
+
+class LoopDraft(val id: String, var name: String, val holes: List<HoleDraft>) {
+    var slopeText: String = ""
+    var sssText: String = ""
+}
+
+class CourseDraft(
+    val id: String,
+    var name: String,
+    /** 0 = 9 trous, 1 = 9+9, 2 = 18 trous. */
+    val kind: Int,
+    val loops: List<LoopDraft>,
+) {
+    var slope18Text: String = ""
+    var sss18Text: String = ""
+}
+
+/** Choix de parcours proposé pour une partie (sauf 9+9, qui utilise deux sélecteurs). */
+class RoundChoice(val label: String, val tours: List<String>)
+
+/** Ligne de la carte de score. */
+class CardRow(
+    val label: String,
+    val par: String,
+    val cells: List<String>,
+    /** Index de la colonne gagnante du trou (match play), -1 sinon. */
+    val winnerColumn: Int,
+    val isTotal: Boolean,
+)
+
+class CardSection(val title: String, val rows: List<CardRow>)
+
+class GolfApp(val store: GolfStore) {
+
+    /** Incrémenté à chaque modification ; les écrans s'en servent pour se rafraîchir. */
+    var revision: Int = 0
+        private set
+
+    private inline fun <T> change(block: () -> T): T = block().also { revision++ }
+
+    // ---- Joueurs ----
+
+    fun players(): List<Player> = store.activePlayers
+
+    fun player(id: String): Player? = store.player(id)
+
+    fun fullName(p: Player): String = listOf(p.firstName, p.lastName).filter { it.isNotBlank() }.joinToString(" ")
+
+    /** Code proposé, ou "" s'il faut le saisir à la main. */
+    fun proposeCode(firstName: String, lastName: String, exceptId: String): String =
+        store.proposeCode(firstName, lastName, exceptId.ifEmpty { null }) ?: ""
+
+    /** Message d'erreur pour un code saisi, ou "" s'il est acceptable. */
+    fun checkCode(code: String, exceptId: String): String {
+        val taken = store.data.players.filter { it.id != exceptId }.map { it.code }.toSet()
+        return PlayerCodes.check(PlayerCodes.letters(code), taken) ?: ""
+    }
+
+    @Throws(StoreException::class)
+    fun savePlayer(
+        id: String, firstName: String, lastName: String, code: String, indexText: String,
+        colorHex: String, email: String, phone: String,
+    ): Player = change {
+        val index = indexText.trim().replace(',', '.').takeIf { it.isNotEmpty() }?.let {
+            it.toDoubleOrNull() ?: throw StoreException("Index invalide.")
+        }
+        store.savePlayer(
+            Player(
+                id, firstName.trim(), lastName.trim(), code, index, colorHex,
+                email.trim().ifEmpty { null }, phone.trim().ifEmpty { null },
+            ),
+        )
+    }
+
+    fun indexText(p: Player): String = p.index?.let { formatIndex(it) } ?: ""
+
+    fun removePlayer(id: String) = change { store.removePlayer(id) }
+
+    // ---- Parcours ----
+
+    fun courses(): List<Course> = store.activeCourses
+
+    fun course(id: String): Course? = store.course(id)
+
+    fun courseKind(c: Course): Int = when (c.layout) {
+        CourseLayout.NINE -> 0
+        CourseLayout.NINE_PLUS_NINE -> 1
+        CourseLayout.EIGHTEEN -> 2
+    }
+
+    fun courseSummary(c: Course): String = when (c.layout) {
+        CourseLayout.NINE -> "9 trous"
+        CourseLayout.NINE_PLUS_NINE -> "9+9 · " + c.loops.joinToString(" / ") { it.name }
+        CourseLayout.EIGHTEEN -> "18 trous"
+    }
+
+    /** Nouveau parcours : par 3 partout et classement HCP provisoire, à corriger. */
+    fun newCourseDraft(kind: Int, name: String): CourseDraft {
+        fun loop(id: String, loopName: String, first: Int, si: (Int) -> Int) =
+            LoopDraft(id, loopName, (0 until 9).map { HoleDraft(first + it, 3, si(it)) })
+        val loops = when (kind) {
+            0 -> listOf(loop("L", "Boucle", 1) { it + 1 })
+            1 -> listOf(loop("R", "Rouge", 1) { 2 * it + 1 }, loop("J", "Jaune", 1) { 2 * it + 2 })
+            else -> listOf(loop("A", "Aller", 1) { 2 * it + 1 }, loop("B", "Retour", 10) { 2 * it + 2 })
+        }
+        return CourseDraft("", name, kind, loops)
+    }
+
+    fun editCourseDraft(c: Course): CourseDraft {
+        val draft = CourseDraft(
+            c.id, c.name, courseKind(c),
+            c.loops.map { l ->
+                LoopDraft(l.id, l.name, l.holes.sortedBy { it.number }.map { HoleDraft(it.number, it.par ?: 0, it.strokeIndex) }).apply {
+                    slopeText = l.rating.slope?.toString() ?: ""
+                    sssText = l.rating.sss?.let(::formatIndex) ?: ""
+                }
+            },
+        )
+        draft.slope18Text = c.rating18.slope?.toString() ?: ""
+        draft.sss18Text = c.rating18.sss?.let(::formatIndex) ?: ""
+        return draft
+    }
+
+    /** Valeur maximale du classement HCP pour ce brouillon (9 ou 18). */
+    fun maxStrokeIndex(d: CourseDraft): Int = if (d.kind == 0) 9 else 18
+
+    /** Anomalies du brouillon (classements en double, etc.), vide s'il est enregistrable. */
+    fun draftErrors(d: CourseDraft): List<String> {
+        val errors = mutableListOf<String>()
+        if (d.name.isBlank()) errors += "Donnez un nom au parcours."
+        errors += runCatching { toCourse(d).validate() }.getOrElse { listOf(it.message ?: "Valeur invalide.") }
+        return errors
+    }
+
+    @Throws(StoreException::class)
+    fun saveCourse(d: CourseDraft): Course = change {
+        draftErrors(d).firstOrNull()?.let { throw StoreException(it) }
+        store.saveCourse(toCourse(d))
+    }
+
+    private fun toCourse(d: CourseDraft): Course {
+        val layout = when (d.kind) {
+            0 -> CourseLayout.NINE
+            1 -> CourseLayout.NINE_PLUS_NINE
+            else -> CourseLayout.EIGHTEEN
+        }
+        return Course(
+            d.id, d.name.trim(), layout,
+            d.loops.map { l ->
+                Loop(
+                    l.id, l.name.trim().ifEmpty { l.id },
+                    l.holes.map { Hole(it.number, it.par.takeIf { p -> p > 0 }, it.strokeIndex) },
+                    rating(l.slopeText, l.sssText),
+                )
+            },
+            if (d.kind == 2) rating(d.slope18Text, d.sss18Text) else Rating(),
+        )
+    }
+
+    private fun rating(slope: String, sss: String): Rating {
+        val sl = slope.trim().takeIf { it.isNotEmpty() }?.let { it.toIntOrNull() ?: throw StoreException("Slope invalide.") }
+        val ss = sss.trim().replace(',', '.').takeIf { it.isNotEmpty() }?.let { it.toDoubleOrNull() ?: throw StoreException("SSS invalide.") }
+        return Rating(sl, ss)
+    }
+
+    fun removeCourse(id: String) = change { store.removeCourse(id) }
+
+    // ---- Création d'une partie ----
+
+    /** Choix de composition pour un 9 trous ou un 18 trous. */
+    fun roundChoices(c: Course): List<RoundChoice> = when (c.layout) {
+        CourseLayout.NINE -> listOf(
+            RoundChoice("9 trous", listOf(c.loops[0].id)),
+            RoundChoice("18 trous (2 tours)", listOf(c.loops[0].id, c.loops[0].id)),
+        )
+        CourseLayout.EIGHTEEN -> listOf(
+            RoundChoice("18 trous", listOf(c.loops[0].id, c.loops[1].id)),
+            RoundChoice("9 aller", listOf(c.loops[0].id)),
+            RoundChoice("9 retour", listOf(c.loops[1].id)),
+        )
+        CourseLayout.NINE_PLUS_NINE -> c.loops.map { RoundChoice(it.name, listOf(it.id)) }
+    }
+
+    /** Trous possibles pour le départ en shotgun. */
+    fun startHoleOptions(courseId: String, tours: List<String>): List<Int> {
+        val c = course(courseId) ?: return emptyList()
+        if (tours.isEmpty()) return emptyList()
+        if (c.layout == CourseLayout.EIGHTEEN && tours.size == 2 && tours[0] != tours[1]) return (1..18).toList()
+        return c.loop(tours[0]).holes.map { it.number }.sorted()
+    }
+
+    /**
+     * Démarre une partie.
+     * En match play, sideA et sideB sont les deux camps (1 ou 2 joueurs chacun).
+     * En stroke play, chaque joueur de sideA joue pour lui-même (sideB est ignoré).
+     * pairFormat : 0 = aucun, 1 = scramble, 2 = meilleure balle, 3 = foursome.
+     */
+    @Throws(StoreException::class)
+    fun startGame(
+        courseId: String, tours: List<String>, startHole: Int, matchPlay: Boolean,
+        sideA: List<String>, sideB: List<String>, pairFormat: Int, resultOnly: Boolean,
+    ): Game = change {
+        val sides = if (matchPlay) listOf(Side(sideA), Side(sideB)) else sideA.map { Side(listOf(it)) }
+        val format = when (pairFormat) {
+            1 -> PairFormat.SCRAMBLE
+            2 -> PairFormat.FOURBALL
+            3 -> PairFormat.FOURSOME
+            else -> null
+        }
+        store.startGame(
+            courseId, RoundPlan(tours, startHole),
+            if (matchPlay) GameMode.MATCH_PLAY else GameMode.STROKE_PLAY,
+            sides, format,
+            if (resultOnly) ScoringMode.HOLE_RESULT else ScoringMode.STROKES,
+        )
+    }
+
+    // ---- Parties ----
+
+    fun games(): List<Game> = store.games
+
+    fun game(id: String): Game? = store.game(id)
+
+    fun removeGame(id: String) = change { store.removeGame(id) }
+
+    fun isMatchPlay(g: Game): Boolean = g.mode == GameMode.MATCH_PLAY
+
+    fun isResultOnly(g: Game): Boolean = g.scoring == ScoringMode.HOLE_RESULT
+
+    fun sideNames(g: Game): List<String> = g.sides.map(store::sideName)
+
+    fun gameTitle(g: Game): String = sideNames(g).joinToString(if (isMatchPlay(g)) " – " else ", ")
+
+    fun formatLabel(g: Game): String {
+        val parts = mutableListOf(if (isMatchPlay(g)) "Match play" else "Stroke play")
+        when (g.pairFormat) {
+            PairFormat.SCRAMBLE -> parts += "scramble"
+            PairFormat.FOURBALL -> parts += "meilleure balle"
+            PairFormat.FOURSOME -> parts += "foursome"
+            null -> {}
+        }
+        val tours = g.holes.map { it.loopName }.distinct().let { names ->
+            val perTour = g.holes.groupBy { it.tour }.values.map { it.first().loopName }
+            if (names.size == 1 && perTour.size == 2) "${names[0]} ×2" else perTour.joinToString(" + ")
+        }
+        parts += "${g.holes.size} trous ($tours)"
+        if (g.holes.isNotEmpty() && g.holes[0].number != 1) parts += "départ du ${g.holes[0].number}"
+        return parts.joinToString(" · ")
+    }
+
+    /** État : match play (« CHCU 2 Up · 5 à jouer ») ou classement en stroke play. */
+    fun status(g: Game): String {
+        if (isMatchPlay(g)) return g.matchStatus().describe(sideNames(g))
+        val names = sideNames(g)
+        val ranking = g.strokePlayRanking()
+        if (ranking.all { it.second.holes == 0 }) return "Pas commencé"
+        if (names.size == 1) return "${names[0]} : ${totalText(ranking[0].second)}"
+        return ranking.mapIndexed { i, (side, t) -> "${i + 1}. ${names[side]} ${totalText(t)}" }.joinToString(" · ")
+    }
+
+    fun isFinished(g: Game): Boolean =
+        if (isMatchPlay(g)) g.matchStatus().isFinished
+        else g.balls.all { b -> g.holes.indices.all { g.score(b.index, it) != null } }
+
+    fun firstIncompleteHole(g: Game): Int = g.firstIncompleteHole()
+
+    fun holeCount(g: Game): Int = g.holes.size
+
+    fun holeTitle(g: Game, hole: Int): String {
+        val h = g.holes[hole]
+        val multiLoop = g.holes.map { it.loopName }.distinct().size > 1 || g.holes.map { it.tour }.distinct().size > 1
+        return if (multiLoop) "Trou ${h.number} · ${h.loopName}" else "Trou ${h.number}"
+    }
+
+    fun holeSubtitle(g: Game, hole: Int): String {
+        val h = g.holes[hole]
+        val parts = mutableListOf("${hole + 1}/${g.holes.size}")
+        if (g.holes.map { it.tour }.distinct().size > 1) parts += "tour ${h.tour + 1}"
+        h.par?.let { parts += "par $it" }
+        return parts.joinToString(" · ")
+    }
+
+    /** Par du trou, 0 s'il n'est pas renseigné. */
+    fun holePar(g: Game, hole: Int): Int = g.holes[hole].par ?: 0
+
+    /** Libellé de chaque balle à saisir (code joueur, ou codes de l'équipe). */
+    fun ballLabels(g: Game): List<String> =
+        g.balls.map { b -> b.playerIds.joinToString(" & ") { store.player(it)?.code ?: "?" } }
+
+    /** Couleur (hex) de chaque balle : celle du premier joueur. */
+    fun ballColors(g: Game): List<String> =
+        g.balls.map { b -> store.player(b.playerIds.first())?.colorHex ?: "#2E7D32" }
+
+    /** Camp de chaque balle. */
+    fun ballSides(g: Game): List<Int> = g.balls.map { it.side }
+
+    /** Coups saisis, 0 si vide. */
+    fun scoreValue(g: Game, ball: Int, hole: Int): Int = g.score(ball, hole) ?: 0
+
+    @Throws(StoreException::class)
+    fun setScore(gameId: String, ball: Int, hole: Int, value: Int): Game =
+        change { store.setScore(gameId, ball, hole, value.takeIf { it > 0 }) }
+
+    /** Résultat noté : -1 vide, 0 ou 1 camp gagnant, 2 partagé. */
+    fun outcomeValue(g: Game, hole: Int): Int = when (g.outcomes.getOrNull(hole)) {
+        HoleOutcome.SIDE_0 -> 0
+        HoleOutcome.SIDE_1 -> 1
+        HoleOutcome.HALVED -> 2
+        null -> -1
+    }
+
+    @Throws(StoreException::class)
+    fun setOutcome(gameId: String, hole: Int, value: Int): Game = change {
+        val outcome = when (value) {
+            0 -> HoleOutcome.SIDE_0
+            1 -> HoleOutcome.SIDE_1
+            2 -> HoleOutcome.HALVED
+            else -> null
+        }
+        store.setOutcome(gameId, hole, outcome)
+    }
+
+    /** Vainqueur du trou en match play : -1 pas de résultat, 0 ou 1 camp, 2 partagé. */
+    fun holeWinner(g: Game, hole: Int): Int = when (val r = g.holeResult(hole)) {
+        is HoleResult.Won -> r.side
+        HoleResult.Halved -> 2
+        null -> -1
+    }
+
+    fun holeResultText(g: Game, hole: Int): String = when (val w = holeWinner(g, hole)) {
+        0, 1 -> "${sideNames(g)[w]} gagne le trou"
+        2 -> "Trou partagé"
+        else -> ""
+    }
+
+    /** Totaux de chaque camp sur toute la partie (« 27 (par) »), vide en saisie au résultat seul. */
+    fun sideTotalTexts(g: Game): List<String> =
+        if (isResultOnly(g)) g.sides.map { "" } else g.sides.indices.map { totalText(g.sideTotals(it)) }
+
+    // ---- Carte de score ----
+
+    /** En-têtes de colonnes de la carte (une par balle, ou une par camp en saisie au résultat). */
+    fun cardColumns(g: Game): List<String> = if (isResultOnly(g)) sideNames(g) else ballLabels(g)
+
+    fun scorecard(g: Game): List<CardSection> {
+        val sections = mutableListOf<CardSection>()
+        val tours = g.holes.groupBy { it.tour }
+        val multiTour = tours.size > 1
+        tours.forEach { (tour, holes) ->
+            val title = if (multiTour) "Tour ${tour + 1} · ${holes.map { it.loopName }.distinct().joinToString(" / ")}"
+            else holes.map { it.loopName }.distinct().joinToString(" / ")
+            val rows = holes.map { h -> holeRow(g, h) }.toMutableList()
+            if (!isResultOnly(g)) rows += totalRow(g, "Total", tour)
+            sections += CardSection(title, rows)
+        }
+        if (multiTour && !isResultOnly(g)) sections += CardSection("Partie", listOf(totalRow(g, "Total", null)))
+        return sections
+    }
+
+    private fun holeRow(g: Game, h: PlayedHole): CardRow {
+        val winner = holeWinner(g, h.order)
+        val cells: List<String>
+        val winnerColumn: Int
+        if (isResultOnly(g)) {
+            cells = g.sides.indices.map { s ->
+                when (winner) {
+                    s -> "✓"
+                    2 -> "="
+                    else -> ""
+                }
+            }
+            winnerColumn = if (winner == 0 || winner == 1) winner else -1
+        } else {
+            cells = g.balls.map { b -> g.score(b.index, h.order)?.toString() ?: "–" }
+            winnerColumn = if (winner == 0 || winner == 1) {
+                // Colonne de la meilleure balle du camp gagnant.
+                g.ballsOf(winner).minByOrNull { g.score(it.index, h.order) ?: Int.MAX_VALUE }?.index ?: -1
+            } else -1
+        }
+        return CardRow(h.number.toString(), h.par?.toString() ?: "", cells, winnerColumn, false)
+    }
+
+    private fun totalRow(g: Game, label: String, tour: Int?): CardRow {
+        val holes = g.holes.filter { tour == null || it.tour == tour }
+        val par = holes.mapNotNull { it.par }.takeIf { it.size == holes.size }?.sum()?.toString() ?: ""
+        return CardRow(label, par, g.balls.map { totalText(g.ballTotals(it.index, tour)) }, -1, true)
+    }
+
+    // ---- Partage ----
+
+    /** Destinataires disponibles pour l'envoi du résultat. */
+    fun emailsOf(g: Game): List<String> = playersOf(g).mapNotNull { it.email }
+
+    fun phonesOf(g: Game): List<String> = playersOf(g).mapNotNull { it.phone }
+
+    private fun playersOf(g: Game): List<Player> = g.sides.flatMap { it.playerIds }.mapNotNull(store::player)
+
+    fun shareText(g: Game, dateText: String): String {
+        val lines = mutableListOf("GolfMatch – ${g.courseName}, $dateText", formatLabel(g), "", status(g), "")
+        val columns = cardColumns(g)
+        scorecard(g).forEach { section ->
+            lines += section.title
+            section.rows.forEach { row ->
+                val label = if (row.isTotal) row.label else "Trou ${row.label}"
+                val values = row.cells.mapIndexed { i, v -> "${columns[i]} $v" }.joinToString(", ")
+                lines += "$label : $values"
+            }
+            lines += ""
+        }
+        return lines.joinToString("\n").trimEnd()
+    }
+
+    // ---- Sauvegarde ----
+
+    fun exportJson(): String = store.exportJson()
+
+    @Throws(StoreException::class)
+    fun importJson(text: String) = change { store.importJson(text) }
+
+    // ---- Utilitaires ----
+
+    private fun totalText(t: Totals): String {
+        if (t.holes == 0) return "–"
+        val toPar = t.toPar ?: return "${t.strokes}"
+        val diff = when {
+            toPar == 0 -> "par"
+            toPar > 0 -> "+$toPar"
+            else -> "−${abs(toPar)}"
+        }
+        return "${t.strokes} ($diff)"
+    }
+
+    private fun formatIndex(v: Double): String {
+        val tenths = kotlin.math.round(v * 10).toLong()
+        return if (tenths % 10 == 0L) "${tenths / 10}" else "${tenths / 10}.${abs(tenths % 10)}".let {
+            if (tenths < 0 && tenths / 10 == 0L) "-$it" else it
+        }
+    }
+}

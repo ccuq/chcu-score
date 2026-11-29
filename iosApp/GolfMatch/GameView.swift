@@ -1,0 +1,240 @@
+import SwiftUI
+import Shared
+
+/// Saisie de la partie, un écran par trou (on glisse pour changer de trou).
+struct GameView: View {
+    @Environment(AppModel.self) private var model
+    let gameId: String
+    @State private var hole = -1
+    @State private var showCard = false
+
+    var body: some View {
+        if let g = model.read({ $0.game(id: gameId) }) {
+            let count = Int(model.read { $0.holeCount(g: g) })
+            VStack(spacing: 0) {
+                StatusBanner(game: g)
+                TabView(selection: $hole) {
+                    ForEach(0..<count, id: \.self) { i in
+                        HoleView(game: g, hole: i, isLast: i == count - 1) {
+                            if i < count - 1 {
+                                withAnimation { hole = i + 1 }
+                            } else {
+                                showCard = true
+                            }
+                        }
+                        .tag(i)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+            }
+            .navigationTitle(model.read { $0.gameTitle(g: g) })
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showCard = true } label: { Image(systemName: "list.number") }
+                }
+            }
+            .sheet(isPresented: $showCard) {
+                ScorecardView(gameId: gameId)
+            }
+            .onAppear {
+                if hole < 0 { hole = Int(model.read { $0.firstIncompleteHole(g: g) }) }
+            }
+        } else {
+            ContentUnavailableView("Partie introuvable", systemImage: "exclamationmark.triangle")
+        }
+    }
+}
+
+/// État du match (ou classement) et totaux, toujours visibles.
+struct StatusBanner: View {
+    @Environment(AppModel.self) private var model
+    let game: Game
+
+    var body: some View {
+        let names = model.read { $0.sideNames(g: game) }
+        let totals = model.read { $0.sideTotalTexts(g: game) }
+        let isMatch = model.read { $0.isMatchPlay(g: game) }
+        VStack(spacing: 2) {
+            Text(model.read { $0.status(g: game) })
+                .font(.headline)
+                .multilineTextAlignment(.center)
+            if isMatch && !totals.allSatisfy(\.isEmpty) {
+                Text(zip(names, totals).map { "\($0) \($1)" }.joined(separator: "  ·  "))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .padding(.horizontal)
+        .background(.thinMaterial)
+    }
+}
+
+struct HoleView: View {
+    @Environment(AppModel.self) private var model
+    let game: Game
+    let hole: Int
+    let isLast: Bool
+    let onNext: () -> Void
+    @State private var error: String?
+
+    private var h: Int32 { Int32(hole) }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                VStack(spacing: 4) {
+                    Text(model.read { $0.holeTitle(g: game, hole: h) })
+                        .font(.largeTitle.bold())
+                    Text(model.read { $0.holeSubtitle(g: game, hole: h) })
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.top)
+
+                if model.read({ $0.isResultOnly(g: game) }) {
+                    resultButtons
+                } else {
+                    strokeRows
+                }
+
+                Text(model.read { $0.holeResultText(g: game, hole: h) })
+                    .font(.headline)
+                    .frame(minHeight: 24)
+
+                Button(action: onNext) {
+                    Label(isLast ? "Carte de score" : "Trou suivant",
+                          systemImage: isLast ? "list.number" : "arrow.right")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+            }
+            .padding()
+        }
+        .errorAlert($error)
+    }
+
+    // MARK: Saisie au nombre de coups
+
+    private var strokeRows: some View {
+        let labels = model.read { $0.ballLabels(g: game) }
+        let colors = model.read { $0.ballColors(g: game) }
+        let par = Int(model.read { $0.holePar(g: game, hole: h) })
+        let winner = Int(model.read { $0.holeWinner(g: game, hole: h) })
+        let ballSides = model.read { $0.ballSides(g: game) }.map { Int($0.intValue) }
+        return VStack(spacing: 12) {
+            ForEach(labels.indices, id: \.self) { b in
+                StrokeRow(
+                    label: labels[b],
+                    colorHex: colors[b],
+                    value: Int(model.read { $0.scoreValue(g: game, ball: Int32(b), hole: h) }),
+                    par: par,
+                    isWinner: winner == ballSides[b]
+                ) { newValue in
+                    error = model.write {
+                        _ = try $0.setScore(gameId: game.id, ball: Int32(b), hole: h, value: Int32(newValue))
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: Saisie au résultat du trou
+
+    private var resultButtons: some View {
+        let names = model.read { $0.sideNames(g: game) }
+        let current = Int(model.read { $0.outcomeValue(g: game, hole: h) })
+        return VStack(spacing: 12) {
+            outcomeButton(names[0], value: 0, current: current)
+            outcomeButton("Trou partagé", value: 2, current: current)
+            outcomeButton(names[1], value: 1, current: current)
+        }
+    }
+
+    private func outcomeButton(_ title: String, value: Int, current: Int) -> some View {
+        let selected = current == value
+        return Button {
+            error = model.write {
+                _ = try $0.setOutcome(gameId: game.id, hole: h, value: Int32(selected ? -1 : value))
+            }
+        } label: {
+            HStack {
+                Text(title).font(.title3.bold())
+                Spacer()
+                if selected { Image(systemName: "checkmark.circle.fill") }
+            }
+            .padding()
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .tint(selected ? .green : .secondary)
+        .sensoryFeedback(.selection, trigger: selected)
+    }
+}
+
+/// Une balle : − / coups / +. Toucher « – » inscrit le par.
+struct StrokeRow: View {
+    let label: String
+    let colorHex: String
+    let value: Int
+    let par: Int
+    let isWinner: Bool
+    let onChange: (Int) -> Void
+
+    private var reference: Int { par > 0 ? par : 3 }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            HStack(spacing: 6) {
+                ColorDot(hex: colorHex)
+                Text(label).font(.headline)
+                if isWinner { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+            }
+            HStack(spacing: 28) {
+                stepButton("minus") {
+                    if value == 0 { onChange(max(reference - 1, 1)) }
+                    else { onChange(value > 1 ? value - 1 : 0) }   // sous 1 : on efface
+                }
+                Text(value == 0 ? "–" : "\(value)")
+                    .font(.system(size: 56, weight: .bold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(color)
+                    .frame(minWidth: 80)
+                    .contentShape(Rectangle())
+                    .onTapGesture { if value == 0 { onChange(reference) } }
+                stepButton("plus") {
+                    onChange(value == 0 ? reference : value + 1)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 18))
+        .sensoryFeedback(.selection, trigger: value)
+    }
+
+    private func stepButton(_ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.title.bold())
+                .frame(width: 52, height: 52)
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+    }
+
+    private var color: Color {
+        guard value > 0 else { return .secondary }
+        if value == 1 { return .purple }
+        guard par > 0 else { return .primary }
+        switch value - par {
+        case ..<0: return .green
+        case 0: return .primary
+        case 1: return .orange
+        default: return .red
+        }
+    }
+}

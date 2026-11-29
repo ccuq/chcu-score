@@ -16,7 +16,7 @@ Kotlin Multiplatform : la logique métier (calcul du match play, classements, co
 ## Structure
 
 - `shared/` : logique partagée en Kotlin (codes joueurs, parcours et ordre des trous, match play, stroke play) et stockage dans une base SQLite (SQLDelight), avec ses tests. Le schéma est dans `shared/src/commonMain/sqldelight/`.
-- `iosApp/` (à venir) : écrans SwiftUI.
+- `iosApp/` : écrans SwiftUI de l'appli iPhone ; le projet Xcode est généré par XcodeGen à partir de `iosApp/project.yml`.
 - `androidApp/` (à venir) : écrans Jetpack Compose.
 
 Lancer les tests de la logique partagée :
@@ -27,7 +27,7 @@ Lancer les tests de la logique partagée :
 
 ## État
 
-Cahier des charges V1 validé, logique partagée et stockage SQLite en place et testés. Sauvegarde exportable en JSON. Écrans iPhone à venir.
+Cahier des charges V1 validé, logique partagée et stockage SQLite en place et testés. Première version des écrans iPhone, à compiler sur un Mac : voir [docs/installation-iphone.md](docs/installation-iphone.md).
 
 ## Licence
 

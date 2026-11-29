@@ -101,6 +101,7 @@ class GolfStore(
         PlayerCodes.propose(firstName, lastName, takenCodes(exceptId))
 
     /** Crée le joueur (id vide) ou met à jour celui qui porte cet id. */
+    @Throws(StoreException::class)
     fun savePlayer(player: Player): Player {
         val code = PlayerCodes.letters(player.code)
         PlayerCodes.check(code, takenCodes(player.id.ifEmpty { null }))?.let { throw StoreException(it) }
@@ -123,6 +124,7 @@ class GolfStore(
 
     fun course(id: String): Course? = data.courses.firstOrNull { it.id == id }
 
+    @Throws(StoreException::class)
     fun saveCourse(course: Course): Course {
         course.validate().firstOrNull()?.let { throw StoreException(it) }
         val saved = course.copy(id = course.id.ifEmpty { newId() })
@@ -161,6 +163,7 @@ class GolfStore(
 
     fun game(id: String): Game? = data.games.firstOrNull { it.id == id }
 
+    @Throws(StoreException::class)
     fun startGame(
         courseId: String,
         plan: RoundPlan,
@@ -196,6 +199,7 @@ class GolfStore(
         g.outcomes.forEachIndexed { h, o -> if (o != null) q.upsertOutcome(g.id, h.toLong(), o.name) }
     }
 
+    @Throws(StoreException::class)
     fun setScore(gameId: String, ball: Int, hole: Int, value: Int?): Game {
         val game = game(gameId) ?: throw StoreException("Partie introuvable.")
         if (game.scoring != ScoringMode.STROKES) throw StoreException("Cette partie se note au résultat du trou.")
@@ -207,6 +211,7 @@ class GolfStore(
     }
 
     /** Note le résultat d'un trou (mode HOLE_RESULT) ; null efface la saisie. */
+    @Throws(StoreException::class)
     fun setOutcome(gameId: String, hole: Int, value: HoleOutcome?): Game {
         val game = game(gameId) ?: throw StoreException("Partie introuvable.")
         if (game.scoring != ScoringMode.HOLE_RESULT) throw StoreException("Cette partie se note en nombre de coups.")
@@ -235,6 +240,7 @@ class GolfStore(
     fun exportJson(): String = json.encodeToString(AppData.serializer(), data)
 
     /** Remplace toutes les données par celles du fichier importé. */
+    @Throws(StoreException::class)
     fun importJson(text: String) {
         val imported = try {
             json.decodeFromString<AppData>(text)
