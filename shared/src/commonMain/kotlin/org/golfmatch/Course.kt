@@ -16,7 +16,12 @@ enum class CourseLayout {
 }
 
 @Serializable
-data class Hole(val number: Int, val par: Int, val strokeIndex: Int)
+data class Hole(
+    val number: Int,
+    /** Facultatif : sans par, le match play fonctionne, seul l'écart au par n'est pas affiché. */
+    val par: Int? = null,
+    val strokeIndex: Int,
+)
 
 /** Slope et SSS officiels ; facultatifs. */
 @Serializable
@@ -50,7 +55,7 @@ data class Course(
         if (loops.size != expectedLoops) errors += "Le parcours doit compter $expectedLoops boucle(s) de 9 trous."
         loops.forEach { l ->
             if (l.holes.size != 9) errors += "La boucle ${l.name} doit compter 9 trous."
-            l.holes.filter { it.par !in 2..6 }.forEach { errors += "Par invalide au trou ${it.number} (${l.name})." }
+            l.holes.filter { it.par != null && it.par !in 2..6 }.forEach { errors += "Par invalide au trou ${it.number} (${l.name})." }
         }
         val all = loops.flatMap { it.holes }
         val maxSi = if (layout == CourseLayout.NINE) 9 else 18
@@ -85,7 +90,7 @@ data class PlayedHole(
     val loopId: String,
     val loopName: String,
     val number: Int,
-    val par: Int,
+    val par: Int?,
     /** Classement HCP pour cette partie (1 à 9 sur 9 trous, 1 à 18 sur 18 trous). */
     val strokeIndex: Int,
 )

@@ -5,6 +5,20 @@ import kotlinx.serialization.Serializable
 @Serializable
 enum class GameMode { MATCH_PLAY, STROKE_PLAY }
 
+/** Ce que l'on note sur chaque trou. */
+@Serializable
+enum class ScoringMode {
+    /** Nombre de coups par balle : match play calculé, totaux et carte de score. */
+    STROKES,
+
+    /** Seulement le résultat du trou (gagné, perdu, partagé) ; match play uniquement. */
+    HOLE_RESULT,
+}
+
+/** Résultat noté directement en mode [ScoringMode.HOLE_RESULT]. */
+@Serializable
+enum class HoleOutcome { SIDE_0, SIDE_1, HALVED }
+
 /** Formule d'un camp de deux joueurs. */
 @Serializable
 enum class PairFormat {
@@ -25,7 +39,8 @@ data class Side(val playerIds: List<String>)
 /** Balle dont on note le score : un joueur, ou une équipe en scramble/foursome. */
 data class Ball(val index: Int, val side: Int, val playerIds: List<String>)
 
-data class Totals(val strokes: Int, val toPar: Int, val holes: Int)
+/** Totaux sur les trous saisis ; toPar est null si un de ces trous n'a pas de par. */
+data class Totals(val strokes: Int, val toPar: Int?, val holes: Int)
 
 sealed class HoleResult {
     data class Won(val side: Int) : HoleResult()
@@ -67,8 +82,11 @@ data class Game(
     val mode: GameMode,
     val sides: List<Side>,
     val pairFormat: PairFormat? = null,
-    /** [balle][ordre du trou] ; null = pas encore saisi. */
+    /** [balle][ordre du trou] ; null = pas encore saisi. Vide en mode HOLE_RESULT. */
     val strokes: List<List<Int?>>,
+    val scoring: ScoringMode = ScoringMode.STROKES,
+    /** [ordre du trou] ; utilisé en mode HOLE_RESULT. */
+    val outcomes: List<HoleOutcome?> = emptyList(),
 ) {
     val balls: List<Ball>
         get() {
@@ -85,7 +103,10 @@ data class Game(
 
     fun ballsOf(side: Int): List<Ball> = balls.filter { it.side == side }
 
-    fun score(ball: Int, hole: Int): Int? = strokes[ball][hole]
+    fun score(ball: Int, hole: Int): Int? = strokes.getOrNull(ball)?.getOrNull(hole)
+
+    fun withOutcome(hole: Int, value: HoleOutcome?): Game =
+        copy(outcomes = outcomes.mapIndexed { h, v -> if (h == hole) value else v })
 
     fun withScore(ball: Int, hole: Int, value: Int?): Game =
         copy(strokes = strokes.mapIndexed { b, row -> if (b == ball) row.mapIndexed { h, v -> if (h == hole) value else v } else row })
@@ -99,6 +120,14 @@ data class Game(
 
     fun holeResult(hole: Int): HoleResult? {
         if (mode != GameMode.MATCH_PLAY) return null
+        if (scoring == ScoringMode.HOLE_RESULT) {
+            return when (outcomes.getOrNull(hole)) {
+                HoleOutcome.SIDE_0 -> HoleResult.Won(0)
+                HoleOutcome.SIDE_1 -> HoleResult.Won(1)
+                HoleOutcome.HALVED -> HoleResult.Halved
+                null -> null
+            }
+        }
         val a = sideScore(0, hole) ?: return null
         val b = sideScore(1, hole) ?: return null
         return when {
@@ -127,17 +156,19 @@ data class Game(
 
     /** Premier trou (dans l'ordre de jeu) où il manque un score. */
     fun firstIncompleteHole(): Int =
-        holes.indices.firstOrNull { h -> balls.any { score(it.index, h) == null } } ?: holes.lastIndex
+        holes.indices.firstOrNull { h ->
+            if (scoring == ScoringMode.HOLE_RESULT) outcomes[h] == null else balls.any { score(it.index, h) == null }
+        } ?: holes.lastIndex
 
     private fun totals(tour: Int?, value: (Int) -> Int?): Totals {
         var strokes = 0
-        var toPar = 0
+        var toPar: Int? = 0
         var count = 0
         holes.forEach { h ->
             if (tour != null && h.tour != tour) return@forEach
             val v = value(h.order) ?: return@forEach
             strokes += v
-            toPar += v - h.par
+            toPar = h.par?.let { p -> toPar?.plus(v - p) }
             count++
         }
         return Totals(strokes, toPar, count)
@@ -147,10 +178,15 @@ data class Game(
 
     fun sideTotals(side: Int, tour: Int? = null): Totals = totals(tour) { sideScore(side, it) }
 
-    /** Classement en stroke play : écart au par, puis nombre de coups. */
-    fun strokePlayRanking(): List<Pair<Int, Totals>> =
-        sides.indices.map { it to sideTotals(it) }
-            .sortedWith(compareBy({ it.second.toPar }, { it.second.strokes }))
+    /**
+     * Classement en stroke play : à l'écart au par quand tous les pars sont connus
+     * (juste même si les joueurs n'ont pas saisi le même nombre de trous), sinon au nombre de coups.
+     */
+    fun strokePlayRanking(): List<Pair<Int, Totals>> {
+        val rows = sides.indices.map { it to sideTotals(it) }
+        return if (rows.all { it.second.toPar != null }) rows.sortedWith(compareBy({ it.second.toPar }, { it.second.strokes }))
+        else rows.sortedBy { it.second.strokes }
+    }
 
     companion object {
         fun create(
@@ -161,7 +197,11 @@ data class Game(
             mode: GameMode,
             sides: List<Side>,
             pairFormat: PairFormat? = null,
+            scoring: ScoringMode = ScoringMode.STROKES,
         ): Game {
+            require(scoring == ScoringMode.STROKES || mode == GameMode.MATCH_PLAY) {
+                "La saisie du seul résultat du trou n'existe qu'en match play."
+            }
             val players = sides.flatMap { it.playerIds }
             require(players.size in 1..4) { "Une partie compte de 1 à 4 joueurs." }
             require(players.toSet().size == players.size) { "Un joueur ne peut figurer qu'une fois." }
@@ -178,8 +218,9 @@ data class Game(
             }
             val holes = course.playedHoles(plan)
             val draft = Game(id, createdAt, course.id, course.name, holes, mode, sides,
-                pairFormat.takeIf { sides.any { s -> s.playerIds.size == 2 } }, emptyList())
-            return draft.copy(strokes = draft.balls.map { List(holes.size) { null } })
+                pairFormat.takeIf { sides.any { s -> s.playerIds.size == 2 } }, emptyList(), scoring)
+            return if (scoring == ScoringMode.HOLE_RESULT) draft.copy(outcomes = List(holes.size) { null })
+            else draft.copy(strokes = draft.balls.map { List(holes.size) { null } })
         }
     }
 }

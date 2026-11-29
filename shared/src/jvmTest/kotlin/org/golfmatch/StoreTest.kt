@@ -126,4 +126,22 @@ class StoreTest {
         assertFailsWith<StoreException> { other.importJson("pas du json") }
         assertEquals(s.data, other.data) // un import raté ne touche à rien
     }
+
+    @Test
+    fun resultatDuTrouConserve() {
+        val s = store()
+        val ids = listOf("Christophe" to "Cuq", "Daniel" to "Noël", "Paul" to "Martin", "Jean-Pierre" to "Martin")
+            .map { (f, l) -> s.addPlayer(f, l).id }
+        val course = s.saveCourse(Fixtures.compact.copy(id = ""))
+        val g = s.startGame(course.id, RoundPlan(listOf("R")), GameMode.MATCH_PLAY,
+            listOf(Side(ids.take(2)), Side(ids.drop(2))), PairFormat.SCRAMBLE, ScoringMode.HOLE_RESULT)
+        s.setOutcome(g.id, 0, HoleOutcome.SIDE_1)
+        s.setOutcome(g.id, 1, HoleOutcome.SIDE_1)
+        s.setOutcome(g.id, 1, null)
+        assertFailsWith<StoreException> { s.setScore(g.id, 0, 0, 3) }
+        val game = s.game(g.id)!!
+        assertEquals(listOf(HoleOutcome.SIDE_1) + List<HoleOutcome?>(8) { null }, game.outcomes)
+        val copy = store().apply { importJson(s.exportJson()) }
+        assertEquals(s.data, copy.data)
+    }
 }

@@ -95,4 +95,33 @@ class GameTest {
         }
         assertTrue(game(GameMode.MATCH_PLAY, listOf(Side(listOf("a")), Side(listOf("b")))).pairFormat == null)
     }
+
+    @Test
+    fun scrambleAuResultatSeul() {
+        var g = Game.create("g", 0L, Fixtures.compact, RoundPlan(listOf("R")), GameMode.MATCH_PLAY,
+            listOf(Side(listOf("a", "b")), Side(listOf("c", "d"))), PairFormat.SCRAMBLE, ScoringMode.HOLE_RESULT)
+        assertTrue(g.strokes.isEmpty())
+        g = g.withOutcome(0, HoleOutcome.SIDE_0).withOutcome(1, HoleOutcome.HALVED).withOutcome(2, HoleOutcome.SIDE_0)
+        assertEquals("CHCU 2 Up · 6 à jouer", g.matchStatus().describe(names))
+        assertEquals(3, g.firstIncompleteHole())
+    }
+
+    @Test
+    fun resultatSeulReserveAuMatchPlay() {
+        assertFailsWith<IllegalArgumentException> {
+            Game.create("g", 0L, Fixtures.compact, RoundPlan(listOf("R")), GameMode.STROKE_PLAY,
+                listOf(Side(listOf("a"))), scoring = ScoringMode.HOLE_RESULT)
+        }
+    }
+
+    @Test
+    fun parcoursSansPars() {
+        val noPar = Fixtures.compact.copy(loops = Fixtures.compact.loops.map { l -> l.copy(holes = l.holes.map { it.copy(par = null) }) })
+        assertEquals(emptyList(), noPar.validate())
+        var g = Game.create("g", 0L, noPar, RoundPlan(listOf("R")), GameMode.MATCH_PLAY,
+            listOf(Side(listOf("a")), Side(listOf("b"))))
+        g = g.play(listOf(3, 4), listOf(4, 4))
+        assertEquals("CHCU 1 Up · 7 à jouer", g.matchStatus().describe(names))
+        assertEquals(Totals(7, null, 2), g.ballTotals(0))
+    }
 }

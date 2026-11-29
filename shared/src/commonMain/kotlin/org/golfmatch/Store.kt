@@ -59,14 +59,22 @@ class GolfStore(
         val holesByGame = q.allGameHoles().executeAsList().groupBy { it.game_id }
         val sidesByGame = q.allGameSides().executeAsList().groupBy { it.game_id }
         val scoresByGame = q.allScores().executeAsList().groupBy { it.game_id }
+        val outcomesByGame = q.allOutcomes().executeAsList().groupBy { it.game_id }
         val games = q.allGames().executeAsList().map { g ->
             val holes = holesByGame[g.id].orEmpty().map { it.toPlayedHole() }
             val sides = sidesByGame[g.id].orEmpty().groupBy { it.side_index }.entries.sortedBy { it.key }
                 .map { (_, rows) -> Side(rows.sortedBy { it.position }.map { it.player_id }) }
             val draft = Game(
                 g.id, g.created_at, g.course_id, g.course_name, holes, GameMode.valueOf(g.mode), sides,
-                g.pair_format?.let(PairFormat::valueOf), emptyList(),
+                g.pair_format?.let(PairFormat::valueOf), emptyList(), ScoringMode.valueOf(g.scoring),
             )
+            if (draft.scoring == ScoringMode.HOLE_RESULT) {
+                val outcomes = MutableList<HoleOutcome?>(holes.size) { null }
+                outcomesByGame[g.id].orEmpty().forEach { o ->
+                    if (o.hole_order.toInt() in outcomes.indices) outcomes[o.hole_order.toInt()] = HoleOutcome.valueOf(o.outcome)
+                }
+                return@map draft.copy(outcomes = outcomes)
+            }
             val strokes = draft.balls.map { MutableList<Int?>(holes.size) { null } }
             scoresByGame[g.id].orEmpty().forEach { s ->
                 strokes.getOrNull(s.ball_index.toInt())?.let { row ->
@@ -129,7 +137,7 @@ class GolfStore(
         q.upsertCourse(CourseRow(c.id, c.name, c.layout.name, c.rating18.slope?.toLong(), c.rating18.sss, c.archived.toLong()))
         c.loops.forEachIndexed { i, l ->
             q.insertLoop(LoopRow(l.id, c.id, i.toLong(), l.name, l.rating.slope?.toLong(), l.rating.sss))
-            l.holes.forEach { h -> q.insertHole(HoleRow(c.id, l.id, h.number.toLong(), h.par.toLong(), h.strokeIndex.toLong())) }
+            l.holes.forEach { h -> q.insertHole(HoleRow(c.id, l.id, h.number.toLong(), h.par?.toLong(), h.strokeIndex.toLong())) }
         }
     }
 
@@ -153,10 +161,17 @@ class GolfStore(
 
     fun game(id: String): Game? = data.games.firstOrNull { it.id == id }
 
-    fun startGame(courseId: String, plan: RoundPlan, mode: GameMode, sides: List<Side>, pairFormat: PairFormat? = null): Game {
+    fun startGame(
+        courseId: String,
+        plan: RoundPlan,
+        mode: GameMode,
+        sides: List<Side>,
+        pairFormat: PairFormat? = null,
+        scoring: ScoringMode = ScoringMode.STROKES,
+    ): Game {
         val course = course(courseId) ?: throw StoreException("Parcours introuvable.")
         val game = try {
-            Game.create(newId(), clock(), course, plan, mode, sides, pairFormat)
+            Game.create(newId(), clock(), course, plan, mode, sides, pairFormat, scoring)
         } catch (e: IllegalArgumentException) {
             throw StoreException(e.message ?: "Composition de partie invalide.")
         }
@@ -166,10 +181,10 @@ class GolfStore(
     }
 
     private fun writeGame(g: Game) {
-        q.insertGame(GameRow(g.id, g.createdAt, g.courseId, g.courseName, g.mode.name, g.pairFormat?.name))
+        q.insertGame(GameRow(g.id, g.createdAt, g.courseId, g.courseName, g.mode.name, g.pairFormat?.name, g.scoring.name))
         g.holes.forEach { h ->
             q.insertGameHole(
-                GameHoleRow(g.id, h.order.toLong(), h.tour.toLong(), h.loopId, h.loopName, h.number.toLong(), h.par.toLong(), h.strokeIndex.toLong()),
+                GameHoleRow(g.id, h.order.toLong(), h.tour.toLong(), h.loopId, h.loopName, h.number.toLong(), h.par?.toLong(), h.strokeIndex.toLong()),
             )
         }
         g.sides.forEachIndexed { s, side ->
@@ -178,10 +193,12 @@ class GolfStore(
         g.strokes.forEachIndexed { b, row ->
             row.forEachIndexed { h, v -> if (v != null) q.upsertScore(g.id, b.toLong(), h.toLong(), v.toLong()) }
         }
+        g.outcomes.forEachIndexed { h, o -> if (o != null) q.upsertOutcome(g.id, h.toLong(), o.name) }
     }
 
     fun setScore(gameId: String, ball: Int, hole: Int, value: Int?): Game {
         val game = game(gameId) ?: throw StoreException("Partie introuvable.")
+        if (game.scoring != ScoringMode.STROKES) throw StoreException("Cette partie se note au résultat du trou.")
         if (ball !in game.balls.indices || hole !in game.holes.indices) throw StoreException("Trou ou balle inconnus.")
         if (value == null) q.deleteScore(gameId, ball.toLong(), hole.toLong())
         else q.upsertScore(gameId, ball.toLong(), hole.toLong(), value.toLong())
@@ -189,8 +206,19 @@ class GolfStore(
         return game(gameId)!!
     }
 
+    /** Note le résultat d'un trou (mode HOLE_RESULT) ; null efface la saisie. */
+    fun setOutcome(gameId: String, hole: Int, value: HoleOutcome?): Game {
+        val game = game(gameId) ?: throw StoreException("Partie introuvable.")
+        if (game.scoring != ScoringMode.HOLE_RESULT) throw StoreException("Cette partie se note en nombre de coups.")
+        if (hole !in game.holes.indices) throw StoreException("Trou inconnu.")
+        if (value == null) q.deleteOutcome(gameId, hole.toLong()) else q.upsertOutcome(gameId, hole.toLong(), value.name)
+        refresh()
+        return game(gameId)!!
+    }
+
     fun removeGame(id: String) {
         q.transaction {
+            q.deleteGameOutcomes(id)
             q.deleteGameScores(id)
             q.deleteGameSides(id)
             q.deleteGameHoles(id)
@@ -214,7 +242,7 @@ class GolfStore(
             throw StoreException("Fichier de sauvegarde illisible.")
         }
         q.transaction {
-            q.clearScores(); q.clearGameSides(); q.clearGameHoles(); q.clearGames()
+            q.clearScores(); q.clearOutcomes(); q.clearGameSides(); q.clearGameHoles(); q.clearGames()
             q.clearHoles(); q.clearLoops(); q.clearCourses(); q.clearPlayers()
             imported.players.forEach { q.upsertPlayer(it.toRow()) }
             imported.courses.forEach(::writeCourse)
@@ -244,7 +272,7 @@ private fun CourseRow.toCourse(loops: List<Loop>) =
     Course(id, name, CourseLayout.valueOf(layout), loops, Rating(slope18?.toInt(), sss18), archived != 0L)
 
 private fun LoopRow.toLoop(holes: List<HoleRow>) =
-    Loop(id, name, holes.map { Hole(it.number.toInt(), it.par.toInt(), it.stroke_index.toInt()) }, Rating(slope?.toInt(), sss))
+    Loop(id, name, holes.map { Hole(it.number.toInt(), it.par?.toInt(), it.stroke_index.toInt()) }, Rating(slope?.toInt(), sss))
 
 private fun GameHoleRow.toPlayedHole() =
-    PlayedHole(hole_order.toInt(), tour.toInt(), loop_id, loop_name, number.toInt(), par.toInt(), stroke_index.toInt())
+    PlayedHole(hole_order.toInt(), tour.toInt(), loop_id, loop_name, number.toInt(), par?.toInt(), stroke_index.toInt())

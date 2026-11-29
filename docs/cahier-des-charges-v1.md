@@ -29,7 +29,7 @@ Un code saisi à la main et déjà pris est refusé de la même façon.
   - 9 trous : une seule boucle ;
   - 9+9 : deux boucles de 9 trous nommées (club actuel : Rouge et Jaune, noms modifiables car propres à ce club) ;
   - 18 trous : un parcours de 18 trous classique.
-- Pour chaque trou : par et classement HCP. Pour chaque parcours, saisis à sa création : Slope et SSS, par boucle de 9 trous pour un 9 ou un 9+9, et pour le 18 trous complet ainsi que l'aller et le retour pour un 18 trous. Pour une partie de 18 trous sur deux boucles de 9, les valeurs se déduisent selon la règle WHS : SSS additionnés, Slope moyennés. Valeurs facultatives, non utilisées en V1.
+- Pour chaque trou : par (facultatif ; sans par, le match play fonctionne, seul l'écart au par n'est pas affiché) et classement HCP. Pour chaque parcours, saisis à sa création : Slope et SSS, par boucle de 9 trous pour un 9 ou un 9+9, et pour le 18 trous complet ainsi que l'aller et le retour pour un 18 trous. Pour une partie de 18 trous sur deux boucles de 9, les valeurs se déduisent selon la règle WHS : SSS additionnés, Slope moyennés. Valeurs facultatives, non utilisées en V1.
 - Le classement HCP est unique : une même valeur ne peut pas être attribuée à deux trous (1 à 9 sur un 9 trous, 1 à 18 sur un 9+9 ou un 18 trous).
 - Le classement HCP n'est pas utilisé en V1 ; il servira aux coups rendus. Règles de classement sur 18 quand une boucle de 9 est jouée deux fois : un trou classé n sur la boucle (1 à 9) reçoit 2n − 1 au premier passage et 2n au second. Sur un 9+9 joué R+R ou J+J, les trous de la boucle sont d'abord reclassés de 1 à 9 selon leur classement sur 18, puis la même règle s'applique.
 
@@ -44,7 +44,7 @@ Un code saisi à la main et déjà pris est refusé de la même façon.
   - combinaisons possibles : R, J, R+J, J+R, R+R, J+J.
 
 ## Pendant la partie
-- Saisie sur un seul téléphone, trou par trou, en nombre de coups.
+- Saisie sur un seul téléphone, trou par trou. Mode de saisie choisi à la création de la partie : nombre de coups (totaux et carte de score), ou, en match play uniquement, résultat du trou seul (gagné, perdu, partagé) en un geste.
 - Calculs en brut uniquement, en match play comme en stroke play.
 - État du match affiché en permanence : égalité, x Up, dormie, match gagné x & y.
 - Une fois le match joué, les trous restants peuvent être saisis pour le total de coups.
