@@ -40,9 +40,8 @@ struct CoursesView: View {
                 Button { showKindChoice = true } label: { Image(systemName: "plus") }
             }
             .confirmationDialog("Type de parcours", isPresented: $showKindChoice, titleVisibility: .visible) {
-                Button("9 trous") { newCourse(kind: 0) }
-                Button("9+9 (deux boucles de 9 trous)") { newCourse(kind: 1) }
-                Button("18 trous") { newCourse(kind: 2) }
+                Button("Boucles de 9 trous") { newCourse(kind: 0) }
+                Button("18 trous") { newCourse(kind: 1) }
             }
             .sheet(item: $editing) { edit in
                 CourseForm(draft: edit.draft)
@@ -78,14 +77,27 @@ struct CourseForm: View {
             Form {
                 Section("Parcours") {
                     TextField("Nom", text: bind({ draft.name }, { draft.name = $0 }))
-                    if draft.kind == 2 {
+                    if draft.kind == 1 {
                         ratingFields(slope: bind({ draft.slope18Text }, { draft.slope18Text = $0 }),
                                      sss: bind({ draft.sss18Text }, { draft.sss18Text = $0 }),
                                      label: "18 trous")
                     }
                 }
-                ForEach(draft.loops, id: \.id) { loop in
-                    loopSection(loop)
+                let loops: [LoopDraft] = { _ = tick; return draft.loops }()
+                ForEach(loops.indices, id: \.self) { i in
+                    loopSection(loops[i], index: i, count: loops.count)
+                }
+                if draft.kind == 0 {
+                    Section {
+                        Button {
+                            model.read { $0.addLoop(d: draft) }
+                            tick += 1
+                        } label: {
+                            Label("Ajouter une boucle de 9 trous", systemImage: "plus.circle")
+                        }
+                    } footer: {
+                        Text("Une boucle par couleur de départ (Rouge, Jaune, Blanc…). On choisit les boucles jouées au moment de créer la partie.")
+                    }
                 }
                 let errors = model.read { app -> [String] in
                     _ = tick
@@ -111,16 +123,28 @@ struct CourseForm: View {
         }
     }
 
-    private func loopSection(_ loop: LoopDraft) -> some View {
+    private func loopSection(_ loop: LoopDraft, index: Int, count: Int) -> some View {
         let maxIndex = Int(model.read { $0.maxStrokeIndex(d: draft) })
         let kind = draft.kind
         return Section {
-            if kind != 0 {
-                TextField("Nom de la boucle", text: bind({ loop.name }, { loop.name = $0 }))
+            if kind == 0 {
+                HStack {
+                    TextField("Nom de la boucle", text: bind({ loop.name }, { loop.name = $0 }))
+                        .font(.headline)
+                    if count > 1 {
+                        Button(role: .destructive) {
+                            model.read { $0.removeLoop(d: draft, index: Int32(index)) }
+                            tick += 1
+                        } label: {
+                            Image(systemName: "trash")
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
             }
             ratingFields(slope: bind({ loop.slopeText }, { loop.slopeText = $0 }),
                          sss: bind({ loop.sssText }, { loop.sssText = $0 }),
-                         label: kind == 2 ? (loop.id == "A" ? "aller" : "retour") : "9 trous")
+                         label: model.read { $0.loopRatingLabel(d: draft, index: Int32(index)) })
             HStack {
                 Text("Trou").frame(width: 44, alignment: .leading)
                 Spacer()
@@ -140,17 +164,20 @@ struct CourseForm: View {
                 }
             }
         } header: {
-            Text(kind == 0 ? "Trous" : loop.name)
+            Text(kind == 0 ? "Boucle \(index + 1)" : loop.name)
         } footer: {
-            Text("Par facultatif (« – » = non renseigné). Le classement HCP doit être unique sur le parcours.")
+            Text(kind == 0
+                 ? "Par facultatif (« – » = non renseigné). Classement HCP de 1 à 9, unique dans la boucle."
+                 : "Par facultatif (« – » = non renseigné). Classement HCP de 1 à 18, unique sur le parcours.")
         }
     }
 
     @ViewBuilder
     private func ratingFields(slope: Binding<String>, sss: Binding<String>, label: String) -> some View {
+        let suffix = label.isEmpty ? "" : " \(label)"
         HStack {
-            TextField("Slope \(label)", text: slope).keyboardType(.numberPad)
-            TextField("SSS \(label)", text: sss).keyboardType(.decimalPad)
+            TextField("Slope\(suffix)", text: slope).keyboardType(.numberPad)
+            TextField("SSS\(suffix)", text: sss).keyboardType(.decimalPad)
         }
     }
 

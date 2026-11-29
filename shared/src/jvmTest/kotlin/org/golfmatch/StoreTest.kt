@@ -96,7 +96,7 @@ class StoreTest {
     @Test
     fun parcoursInvalideRefuse() {
         val s = store()
-        assertFailsWith<StoreException> { s.saveCourse(Fixtures.compact.copy(id = "", loops = listOf(Fixtures.red))) }
+        assertFailsWith<StoreException> { s.saveCourse(Fixtures.compact.copy(id = "", loops = emptyList())) }
     }
 
     @Test

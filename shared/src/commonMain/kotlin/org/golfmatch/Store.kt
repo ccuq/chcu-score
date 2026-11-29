@@ -274,8 +274,18 @@ private fun PlayerRow.toPlayer() =
 private fun Player.toRow() =
     PlayerRow(id, firstName, lastName, code, index, colorHex, email, phone, archived.toLong())
 
-private fun CourseRow.toCourse(loops: List<Loop>) =
-    Course(id, name, CourseLayout.valueOf(layout), loops, Rating(slope18?.toInt(), sss18), archived != 0L)
+private fun CourseRow.toCourse(loops: List<Loop>): Course {
+    val parsed = CourseLayout.parse(layout)
+    // Anciens parcours « 9+9 » (classement de 1 à 18 sur deux boucles) : reclassement de 1 à 9 par boucle.
+    val fixed = if (parsed == CourseLayout.NINE) loops.map { l ->
+        if (l.holes.all { it.strokeIndex in 1..9 }) l
+        else {
+            val rank = l.holes.sortedBy { it.strokeIndex }.mapIndexed { i, h -> h.number to i + 1 }.toMap()
+            l.copy(holes = l.holes.map { it.copy(strokeIndex = rank.getValue(it.number)) })
+        }
+    } else loops
+    return Course(id, name, parsed, fixed, Rating(slope18?.toInt(), sss18), archived != 0L)
+}
 
 private fun LoopRow.toLoop(holes: List<HoleRow>) =
     Loop(id, name, holes.map { Hole(it.number.toInt(), it.par?.toInt(), it.stroke_index.toInt()) }, Rating(slope?.toInt(), sss))

@@ -31,7 +31,7 @@ class CourseTest {
             holes.labels(),
         )
         assertEquals(listOf(0, 1), holes.map { it.tour }.distinct())
-        // Deux boucles différentes : classement sur 18 conservé.
+        // Deux boucles : rang dans la boucle → 2n − 1 au premier tour, 2n au second.
         assertEquals(1, holes.first { it.loopId == "R" && it.number == 3 }.strokeIndex)
         assertEquals(2, holes.first { it.loopId == "J" && it.number == 3 }.strokeIndex)
     }
@@ -83,4 +83,25 @@ class CourseTest {
         assertEquals(83, r.slope) // (80 + 85) / 2 arrondi
         assertEquals(Rating(130, 71.2), Fixtures.eighteen.combinedRating(Fixtures.eighteen.loops[0], Fixtures.eighteen.loops[1]))
     }
+
+    @Test
+    fun quatreBouclesCombinables() {
+        val blanc = Fixtures.red.copy(id = "B", name = "Blanc")
+        val vert = Fixtures.red.copy(id = "V", name = "Vert", holes = Fixtures.red.holes.map { it.copy(par = 2) })
+        val club = Fixtures.compact.copy(loops = listOf(Fixtures.red, Fixtures.yellow, blanc, vert))
+        assertEquals(emptyList(), club.validate())
+        val holes = club.playedHoles(RoundPlan(listOf("V", "B"), startHole = 5))
+        assertEquals(listOf("V5", "V6", "V7", "V8", "V9", "V1", "V2", "V3", "V4", "B5"), holes.labels().take(10))
+        assertEquals((1..18).toList(), holes.map { it.strokeIndex }.sorted())
+        assertEquals(2, holes.first().par)
+    }
+
+    @Test
+    fun nomsDeBouclesEnDouble() {
+        val club = Fixtures.compact.copy(loops = listOf(Fixtures.red, Fixtures.yellow.copy(name = "rouge")))
+        assertTrue(club.validate().any { it.contains("Deux boucles") })
+    }
+
+    @Test
+    fun ancienTypeNeufPlusNeuf() = assertEquals(CourseLayout.NINE, CourseLayout.parse("NINE_PLUS_NINE"))
 }

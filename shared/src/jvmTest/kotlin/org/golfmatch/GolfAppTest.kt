@@ -12,24 +12,33 @@ class GolfAppTest {
     private fun GolfApp.addPlayer(first: String, last: String, email: String = "") =
         savePlayer("", first, last, proposeCode(first, last, ""), "", "#336699", email, "")
 
-    private fun GolfApp.club(): Course = saveCourse(createCourseDraft(1, "Compact"))
+    /** Club de test : boucles Rouge et Jaune. */
+    private fun GolfApp.club(): Course {
+        val d = createCourseDraft(0, "Compact")
+        addLoop(d)
+        d.loops[0].name = "Rouge"
+        d.loops[1].name = "Jaune"
+        return saveCourse(d)
+    }
+
+    private fun Course.ids() = loops.map { it.id }
 
     @Test
     fun parcoursParDefautEnregistrable() {
         val a = app()
-        listOf(0, 1, 2).forEach { kind ->
+        listOf(0, 1).forEach { kind ->
             val d = a.createCourseDraft(kind, "P$kind")
             assertEquals(emptyList(), a.draftErrors(d))
             a.saveCourse(d)
         }
-        assertEquals(3, a.courses().size)
+        assertEquals(2, a.courses().size)
     }
 
     @Test
     fun brouillonAvecClassementEnDouble() {
         val a = app()
-        val d = a.createCourseDraft(1, "Compact")
-        d.loops[1].holes[0].strokeIndex = 1
+        val d = a.createCourseDraft(0, "Compact")
+        d.loops[0].holes[1].strokeIndex = 1
         assertTrue(a.draftErrors(d).any { it.contains("plusieurs trous") })
         assertFailsWith<StoreException> { a.saveCourse(d) }
     }
@@ -37,7 +46,7 @@ class GolfAppTest {
     @Test
     fun modifierUnParcoursConserveLesValeurs() {
         val a = app()
-        val d = a.createCourseDraft(1, "Compact")
+        val d = a.createCourseDraft(0, "Compact")
         d.loops[0].slopeText = "80"
         d.loops[0].sssText = "27,5"
         d.loops[0].holes[2].par = 0
@@ -54,8 +63,8 @@ class GolfAppTest {
         val ch = a.addPlayer("Christophe", "Cuq", "c@example.org")
         val da = a.addPlayer("Daniel", "Noël")
         val c = a.club()
-        assertEquals((1..9).toList(), a.startHoleOptions(c.id, listOf("R", "J")))
-        var g = a.startGame(c.id, listOf("R", "J"), 3, true, listOf(ch.id), listOf(da.id), 0, false)
+        assertEquals((1..9).toList(), a.startHoleOptions(c.id, c.ids()))
+        var g = a.startGame(c.id, c.ids(), 3, true, listOf(ch.id), listOf(da.id), 0, false)
         assertEquals("Trou 3 · Rouge", a.holeTitle(g, 0))
         assertEquals("Trou 3 · Jaune", a.holeTitle(g, 9))
         assertEquals("1/18 · tour 1 · par 3", a.holeSubtitle(g, 0))
@@ -78,7 +87,7 @@ class GolfAppTest {
         val ids = listOf("Christophe" to "Cuq", "Daniel" to "Noël", "Paul" to "Martin", "Jean-Pierre" to "Martin")
             .map { (f, l) -> a.addPlayer(f, l).id }
         val c = a.club()
-        var g = a.startGame(c.id, listOf("R"), 1, true, ids.take(2), ids.drop(2), 1, true)
+        var g = a.startGame(c.id, c.ids().take(1), 1, true, ids.take(2), ids.drop(2), 1, true)
         assertEquals(listOf("CHCU & DANO", "PAMA & JPMA"), a.cardColumns(g))
         g = a.setOutcome(g.id, 0, 1)
         assertEquals("PAMA & JPMA 1 Up · 8 à jouer", a.status(g))
@@ -92,7 +101,7 @@ class GolfAppTest {
         val a = app()
         val ids = listOf("Christophe" to "Cuq", "Daniel" to "Noël", "Paul" to "Martin").map { (f, l) -> a.addPlayer(f, l).id }
         val c = a.club()
-        var g = a.startGame(c.id, listOf("J"), 1, false, ids, emptyList(), 0, false)
+        var g = a.startGame(c.id, c.ids().drop(1), 1, false, ids, emptyList(), 0, false)
         g = a.setScore(g.id, 0, 0, 4)
         g = a.setScore(g.id, 1, 0, 2)
         g = a.setScore(g.id, 2, 0, 3)
@@ -113,5 +122,20 @@ class GolfAppTest {
         val p = a.savePlayer("", "Christophe", "Cuq", "CHCU", "18,4", "#000000", "", "")
         assertEquals("18.4", a.indexText(p))
         assertFailsWith<StoreException> { a.savePlayer("", "Paul", "Martin", "PAMA", "abc", "#000000", "", "") }
+    }
+
+    @Test
+    fun ajouterEtRetirerDesBoucles() {
+        val a = app()
+        val d = a.createCourseDraft(0, "Club")
+        repeat(3) { a.addLoop(d) }
+        listOf("Rouge", "Jaune", "Blanc", "Vert").forEachIndexed { i, n -> d.loops[i].name = n }
+        a.removeLoop(d, 3)
+        assertEquals(listOf("Rouge", "Jaune", "Blanc"), d.loops.map { it.name })
+        repeat(5) { a.removeLoop(d, 0) }
+        assertEquals(1, d.loops.size)
+        val c = a.saveCourse(d)
+        assertEquals("9 trous", a.courseSummary(c))
+        assertTrue(a.usesLoopSelectors(c))
     }
 }

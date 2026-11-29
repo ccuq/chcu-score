@@ -1,13 +1,13 @@
 package org.golfmatch
 
-/** Club de test 9+9 : boucle rouge (classements impairs) et jaune (classements pairs), tous par 3. */
+/** Club de test : boucles de 9 trous Rouge et Jaune (classement de 1 à 9 chacune), tous par 3. */
 object Fixtures {
-    private val redSi = listOf(5, 13, 1, 9, 17, 3, 11, 15, 7)
-    private val yellowSi = listOf(6, 14, 2, 10, 18, 4, 12, 16, 8)
+    private val redSi = listOf(3, 7, 1, 5, 9, 2, 6, 8, 4)
+    private val yellowSi = listOf(3, 7, 1, 5, 9, 2, 6, 8, 4)
 
     val red = Loop("R", "Rouge", (1..9).map { Hole(it, 3, redSi[it - 1]) }, Rating(80, 27.0))
     val yellow = Loop("J", "Jaune", (1..9).map { Hole(it, 3, yellowSi[it - 1]) }, Rating(85, 28.5))
-    val compact = Course("club", "Compact", CourseLayout.NINE_PLUS_NINE, listOf(red, yellow))
+    val compact = Course("club", "Compact", CourseLayout.NINE, listOf(red, yellow))
 
     val nine = Course(
         "nine", "Neuf trous", CourseLayout.NINE,

@@ -8,7 +8,7 @@ struct NewGameView: View {
     var onStart: (String) -> Void
 
     @State private var courseId = ""
-    // 9+9 : deux sélecteurs ; autres parcours : un choix dans la liste.
+    // Boucles de 9 trous : deux sélecteurs ; 18 trous : un choix dans la liste.
     @State private var firstLoop = ""
     @State private var secondLoop = ""          // "" = rien
     @State private var choiceIndex = 0
@@ -24,7 +24,7 @@ struct NewGameView: View {
 
     private var tours: [String] {
         guard let c = course else { return [] }
-        if model.read({ $0.courseKind(c: c) }) == 1 {
+        if model.read({ $0.usesLoopSelectors(c: c) }) {
             return secondLoop.isEmpty ? [firstLoop] : [firstLoop, secondLoop]
         }
         let choices = model.read { $0.roundChoices(c: c) }
@@ -113,7 +113,7 @@ struct NewGameView: View {
                 LabeledContent("Parcours", value: c.name)
             }
             if let c = course {
-                if model.read({ $0.courseKind(c: c) }) == 1 {
+                if model.read({ $0.usesLoopSelectors(c: c) }) {
                     Picker("Premier tour", selection: $firstLoop) {
                         ForEach(c.loops, id: \.id) { Text($0.name).tag($0.id) }
                     }

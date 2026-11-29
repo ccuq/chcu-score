@@ -1,6 +1,8 @@
 package org.golfmatch
 
 import kotlin.math.abs
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
 
 /*
  * Façade pour les écrans (SwiftUI et Jetpack Compose).
@@ -20,15 +22,23 @@ class LoopDraft(val id: String, var name: String, val holes: List<HoleDraft>) {
 class CourseDraft(
     val id: String,
     var name: String,
-    /** 0 = 9 trous, 1 = 9+9, 2 = 18 trous. */
+    /** 0 = boucles de 9 trous (une ou plusieurs), 1 = 18 trous. */
     val kind: Int,
-    val loops: List<LoopDraft>,
+    loops: List<LoopDraft>,
 ) {
+    private val loopList = loops.toMutableList()
+
+    val loops: List<LoopDraft> get() = loopList.toList()
+
     var slope18Text: String = ""
     var sss18Text: String = ""
+
+    internal fun add(loop: LoopDraft) { loopList += loop }
+
+    internal fun removeAt(index: Int) { if (loopList.size > 1 && index in loopList.indices) loopList.removeAt(index) }
 }
 
-/** Choix de parcours proposé pour une partie (sauf 9+9, qui utilise deux sélecteurs). */
+/** Choix de composition proposé pour un 18 trous (les boucles de 9 utilisent deux sélecteurs). */
 class RoundChoice(val label: String, val tours: List<String>)
 
 /** Ligne de la carte de score. */
@@ -43,6 +53,7 @@ class CardRow(
 
 class CardSection(val title: String, val rows: List<CardRow>)
 
+@OptIn(ExperimentalUuidApi::class)
 class GolfApp(val store: GolfStore) {
 
     /** Incrémenté à chaque modification ; les écrans s'en servent pour se rafraîchir. */
@@ -95,15 +106,12 @@ class GolfApp(val store: GolfStore) {
 
     fun course(id: String): Course? = store.course(id)
 
-    fun courseKind(c: Course): Int = when (c.layout) {
-        CourseLayout.NINE -> 0
-        CourseLayout.NINE_PLUS_NINE -> 1
-        CourseLayout.EIGHTEEN -> 2
-    }
+    /** 0 = boucles de 9 trous, 1 = 18 trous. */
+    fun courseKind(c: Course): Int = if (c.layout == CourseLayout.NINE) 0 else 1
 
     fun courseSummary(c: Course): String = when (c.layout) {
-        CourseLayout.NINE -> "9 trous"
-        CourseLayout.NINE_PLUS_NINE -> "9+9 · " + c.loops.joinToString(" / ") { it.name }
+        CourseLayout.NINE ->
+            if (c.loops.size == 1) "9 trous" else "${c.loops.size} boucles de 9 trous · " + c.loops.joinToString(" / ") { it.name }
         CourseLayout.EIGHTEEN -> "18 trous"
     }
 
@@ -114,13 +122,21 @@ class GolfApp(val store: GolfStore) {
     fun createCourseDraft(kind: Int, name: String): CourseDraft {
         fun loop(id: String, loopName: String, first: Int, si: (Int) -> Int) =
             LoopDraft(id, loopName, (0 until 9).map { HoleDraft(first + it, 3, si(it)) })
-        val loops = when (kind) {
-            0 -> listOf(loop("L", "Boucle", 1) { it + 1 })
-            1 -> listOf(loop("R", "Rouge", 1) { 2 * it + 1 }, loop("J", "Jaune", 1) { 2 * it + 2 })
-            else -> listOf(loop("A", "Aller", 1) { 2 * it + 1 }, loop("B", "Retour", 10) { 2 * it + 2 })
-        }
+        val loops = if (kind == 0) listOf(loop(newLoopId(), "Boucle 1", 1) { it + 1 })
+        else listOf(loop("A", "Aller", 1) { 2 * it + 1 }, loop("B", "Retour", 10) { 2 * it + 2 })
         return CourseDraft("", name, kind, loops)
     }
+
+    /** Ajoute une boucle de 9 trous (parcours de boucles de 9 uniquement). */
+    fun addLoop(d: CourseDraft) {
+        if (d.kind != 0) return
+        d.add(LoopDraft(newLoopId(), "Boucle ${d.loops.size + 1}", (1..9).map { HoleDraft(it, 3, it) }))
+    }
+
+    /** Retire une boucle du brouillon (il en reste toujours au moins une). */
+    fun removeLoop(d: CourseDraft, index: Int) = d.removeAt(index)
+
+    private fun newLoopId(): String = Uuid.random().toString().take(8)
 
     fun editCourseDraft(c: Course): CourseDraft {
         val draft = CourseDraft(
@@ -140,6 +156,10 @@ class GolfApp(val store: GolfStore) {
     /** Valeur maximale du classement HCP pour ce brouillon (9 ou 18). */
     fun maxStrokeIndex(d: CourseDraft): Int = if (d.kind == 0) 9 else 18
 
+    /** Libellé des Slope/SSS d'une boucle : « aller » / « retour » sur un 18 trous. */
+    fun loopRatingLabel(d: CourseDraft, index: Int): String =
+        if (d.kind == 1) (if (index == 0) "aller" else "retour") else ""
+
     /** Anomalies du brouillon (classements en double, etc.), vide s'il est enregistrable. */
     fun draftErrors(d: CourseDraft): List<String> {
         val errors = mutableListOf<String>()
@@ -155,21 +175,17 @@ class GolfApp(val store: GolfStore) {
     }
 
     private fun toCourse(d: CourseDraft): Course {
-        val layout = when (d.kind) {
-            0 -> CourseLayout.NINE
-            1 -> CourseLayout.NINE_PLUS_NINE
-            else -> CourseLayout.EIGHTEEN
-        }
+        val layout = if (d.kind == 0) CourseLayout.NINE else CourseLayout.EIGHTEEN
         return Course(
             d.id, d.name.trim(), layout,
             d.loops.map { l ->
                 Loop(
-                    l.id, l.name.trim().ifEmpty { l.id },
+                    l.id, l.name.trim().ifEmpty { "Boucle" },
                     l.holes.map { Hole(it.number, it.par.takeIf { p -> p > 0 }, it.strokeIndex) },
                     rating(l.slopeText, l.sssText),
                 )
             },
-            if (d.kind == 2) rating(d.slope18Text, d.sss18Text) else Rating(),
+            if (d.kind == 1) rating(d.slope18Text, d.sss18Text) else Rating(),
         )
     }
 
@@ -183,18 +199,20 @@ class GolfApp(val store: GolfStore) {
 
     // ---- Création d'une partie ----
 
-    /** Choix de composition pour un 9 trous ou un 18 trous. */
+    /**
+     * Vrai si la partie se compose avec deux sélecteurs (premier tour, second tour ou rien) :
+     * parcours de boucles de 9 trous. Sinon, choisir parmi [roundChoices].
+     */
+    fun usesLoopSelectors(c: Course): Boolean = c.layout == CourseLayout.NINE
+
+    /** Choix de composition pour un 18 trous. */
     fun roundChoices(c: Course): List<RoundChoice> = when (c.layout) {
-        CourseLayout.NINE -> listOf(
-            RoundChoice("9 trous", listOf(c.loops[0].id)),
-            RoundChoice("18 trous (2 tours)", listOf(c.loops[0].id, c.loops[0].id)),
-        )
+        CourseLayout.NINE -> emptyList()
         CourseLayout.EIGHTEEN -> listOf(
             RoundChoice("18 trous", listOf(c.loops[0].id, c.loops[1].id)),
             RoundChoice("9 aller", listOf(c.loops[0].id)),
             RoundChoice("9 retour", listOf(c.loops[1].id)),
         )
-        CourseLayout.NINE_PLUS_NINE -> c.loops.map { RoundChoice(it.name, listOf(it.id)) }
     }
 
     /** Trous possibles pour le départ en shotgun. */

@@ -4,6 +4,8 @@ import Shared
 struct PlayersView: View {
     @Environment(AppModel.self) private var model
     @State private var editing: PlayerEdit?
+    /// Largeur de la colonne des codes, qui suit la taille de texte choisie dans iOS.
+    @ScaledMetric(relativeTo: .headline) private var codeWidth: CGFloat = 64
 
     var body: some View {
         NavigationStack {
@@ -15,7 +17,11 @@ struct PlayersView: View {
                     } label: {
                         HStack(spacing: 12) {
                             ColorDot(hex: p.colorHex)
-                            Text(p.code).font(.headline.monospaced()).frame(width: 56, alignment: .leading)
+                            Text(p.code)
+                                .font(.headline.monospaced())
+                                .lineLimit(1)
+                                .fixedSize()
+                                .frame(minWidth: codeWidth, alignment: .leading)
                             Text(model.read { $0.fullName(p: p) })
                             Spacer()
                             let index = model.read { $0.indexText(p: p) }

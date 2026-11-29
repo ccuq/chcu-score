@@ -5,14 +5,19 @@ import kotlinx.serialization.Serializable
 /** Type de parcours. */
 @Serializable
 enum class CourseLayout {
-    /** Une seule boucle de 9 trous (classement HCP de 1 à 9). */
+    /**
+     * Une ou plusieurs boucles de 9 trous nommées (Rouge, Jaune, Blanc…), combinables librement.
+     * Chaque boucle a son propre classement HCP de 1 à 9.
+     */
     NINE,
 
-    /** Deux boucles de 9 trous nommées, jouables dans n'importe quel ordre (classement HCP de 1 à 18). */
-    NINE_PLUS_NINE,
-
     /** Parcours de 18 trous : boucle aller (1 à 9) et retour (10 à 18), classement HCP de 1 à 18. */
-    EIGHTEEN,
+    EIGHTEEN;
+
+    companion object {
+        /** Lecture tolérante : l'ancien type « 9+9 » devient un parcours de boucles de 9 trous. */
+        fun parse(name: String): CourseLayout = entries.firstOrNull { it.name == name } ?: NINE
+    }
 }
 
 @Serializable
@@ -51,18 +56,26 @@ data class Course(
     /** Liste des anomalies de saisie ; vide si le parcours est cohérent. */
     fun validate(): List<String> {
         val errors = mutableListOf<String>()
-        val expectedLoops = if (layout == CourseLayout.NINE) 1 else 2
-        if (loops.size != expectedLoops) errors += "Le parcours doit compter $expectedLoops boucle(s) de 9 trous."
+        when (layout) {
+            CourseLayout.NINE -> if (loops.isEmpty()) errors += "Le parcours doit compter au moins une boucle de 9 trous."
+            CourseLayout.EIGHTEEN -> if (loops.size != 2) errors += "Le parcours doit compter un aller et un retour."
+        }
+        loops.groupBy { it.name.trim().lowercase() }.filter { it.value.size > 1 }
+            .forEach { errors += "Deux boucles portent le nom « ${it.value.first().name} »." }
         loops.forEach { l ->
             if (l.holes.size != 9) errors += "La boucle ${l.name} doit compter 9 trous."
             l.holes.filter { it.par != null && it.par !in 2..6 }.forEach { errors += "Par invalide au trou ${it.number} (${l.name})." }
         }
-        val all = loops.flatMap { it.holes }
+        // Classement : de 1 à 9 dans chaque boucle (9 trous), de 1 à 18 sur l'ensemble (18 trous).
+        val groups = if (layout == CourseLayout.NINE) loops.map { it.name to it.holes } else listOf("" to loops.flatMap { it.holes })
         val maxSi = if (layout == CourseLayout.NINE) 9 else 18
-        all.filter { it.strokeIndex !in 1..maxSi }
-            .forEach { errors += "Classement HCP hors limites au trou ${it.number} (1 à $maxSi)." }
-        all.groupBy { it.strokeIndex }.filter { it.value.size > 1 }.keys.sorted()
-            .forEach { errors += "Classement HCP $it attribué à plusieurs trous." }
+        groups.forEach { (name, holes) ->
+            val where = if (name.isEmpty()) "" else " ($name)"
+            holes.filter { it.strokeIndex !in 1..maxSi }
+                .forEach { errors += "Classement HCP hors limites au trou ${it.number}$where : 1 à $maxSi." }
+            holes.groupBy { it.strokeIndex }.filter { it.value.size > 1 }.keys.sorted()
+                .forEach { errors += "Classement HCP $it attribué à plusieurs trous$where." }
+        }
         return errors
     }
 
@@ -107,8 +120,9 @@ fun Course.playedHoles(plan: RoundPlan): List<PlayedHole> {
         }
     }
 
-    val sameLoopTwice = tourLoops.size == 2 && tourLoops[0].id == tourLoops[1].id
-    val distinctLoops = tourLoops.size == 2 && !sameLoopTwice
+    // Classement sur 18 quand on joue deux boucles de 9 (ou deux fois la même) :
+    // rang n dans la boucle → 2n − 1 au premier tour, 2n au second. Sur un seul tour : rang de 1 à 9.
+    val twoTours = tourLoops.size == 2
     var order = 0
     return tourLoops.flatMapIndexed { tour, l ->
         val holes = l.holes.sortedBy { it.number }
@@ -116,11 +130,8 @@ fun Course.playedHoles(plan: RoundPlan): List<PlayedHole> {
         val startRank = startRank(holes, plan.startHole, tourLoops[0])
         val rank = rankWithinLoop(l)
         rotate(holes, holes[startRank].number) { it.number }.map { h ->
-            val si = when {
-                distinctLoops -> h.strokeIndex
-                sameLoopTwice -> if (tour == 0) 2 * rank.getValue(h.number) - 1 else 2 * rank.getValue(h.number)
-                else -> rank.getValue(h.number)
-            }
+            val r = rank.getValue(h.number)
+            val si = if (!twoTours) r else if (tour == 0) 2 * r - 1 else 2 * r
             PlayedHole(order++, tour, l.id, l.name, h.number, h.par, si)
         }
     }
