@@ -8,6 +8,7 @@ struct GameView: View {
     @State private var hole = -1
     @State private var showCard = false
     @State private var confirmStop = false
+    @State private var editingDate = false
     @State private var error: String?
 
     var body: some View {
@@ -37,6 +38,11 @@ struct GameView: View {
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
+                        Button {
+                            editingDate = true
+                        } label: {
+                            Label("Modifier la date et l'heure", systemImage: "calendar")
+                        }
                         if model.read({ $0.isStopped(g: g) }) {
                             Button {
                                 error = model.write { _ = try $0.resumeGame(gameId: gameId) }
@@ -61,6 +67,10 @@ struct GameView: View {
                 }
             } message: {
                 Text("Le résultat sera figé aux trous déjà joués. Vous pourrez reprendre la partie depuis ce même menu.")
+            }
+            .sheet(isPresented: $editingDate) {
+                GameDateEditor(gameId: gameId, initial: g.date)
+                    .presentationDetents([.medium, .large])
             }
             .errorAlert($error)
             .sheet(isPresented: $showCard) {
@@ -274,6 +284,45 @@ struct StrokeRow: View {
         case 0: return .primary
         case 1: return .orange
         default: return .red
+        }
+    }
+}
+
+/// Modification de la date et de l'heure d'une partie.
+struct GameDateEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let gameId: String
+    @State private var date: Date
+    @State private var error: String?
+
+    init(gameId: String, initial: Date) {
+        self.gameId = gameId
+        _date = State(initialValue: initial)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                DatePicker("Date et heure", selection: $date)
+                    .datePickerStyle(.graphical)
+            }
+            .navigationTitle("Date de la partie")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Annuler") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Enregistrer") {
+                        error = model.write {
+                            _ = try $0.setGameDate(gameId: gameId, playedAt: Int64(date.timeIntervalSince1970 * 1000))
+                        }
+                        if error == nil { dismiss() }
+                    }
+                }
+            }
+            .errorAlert($error)
         }
     }
 }

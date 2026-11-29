@@ -36,7 +36,7 @@ Un code saisi à la main et déjà pris est refusé de la même façon.
 - Classement sur 18 d'une partie jouée sur deux boucles de 9 (deux boucles différentes ou deux fois la même) : un trou classé n dans sa boucle reçoit 2n − 1 au premier tour et 2n au second. Il n'est pas utilisé en V1 ; il servira aux coups rendus.
 
 ## Création d'un match
-- Créé au moment de jouer, horodaté automatiquement.
+- Créé au moment de jouer. Date et heure proposées à l'instant présent, modifiables à la création et ensuite (menu de la partie), par exemple pour saisir une partie jouée sur une carte papier.
 - De 1 à 4 joueurs, avec ou sans équipes : joueur seul (score en coups, sans match play), 1 contre 1, 1 contre 2, 2 contre 2. Match play quand les joueurs sont répartis en deux camps (1 contre 1, 1 contre 2, 2 contre 2). Sans camps, de 2 à 4 joueurs : stroke play brut, avec classement aux coups (le net viendra plus tard). À 2 joueurs, on choisit à la création entre 1 contre 1 en match play et chacun pour soi en stroke play.
 - Départ en shotgun : on indique le trou de départ (ex. « départ du 3 rouge »). La saisie commence à ce trou et fait le tour de la boucle (3 à 9, puis 1 et 2). Sur un parcours en deux boucles de 9 trous, le second tour repart du même numéro de trou sur sa boucle (ex. 3 jaune). Sur un parcours de 18 trous, l'ordre est 3 à 18, puis 1 et 2, et la partie s'arrête là.
 - Pour tout camp de deux joueurs, formule choisie au départ : scramble (un score d'équipe par trou), meilleure balle (score de chaque joueur, meilleur retenu) ou foursome (une balle jouée alternativement).

@@ -172,10 +172,12 @@ class GolfStore(
         sides: List<Side>,
         pairFormat: PairFormat? = null,
         scoring: ScoringMode = ScoringMode.STROKES,
+        /** Date et heure de la partie (ms depuis 1970) ; null = maintenant. */
+        playedAt: Long? = null,
     ): Game {
         val course = course(courseId) ?: throw StoreException("Parcours introuvable.")
         val game = try {
-            Game.create(newId(), clock(), course, plan, mode, sides, pairFormat, scoring)
+            Game.create(newId(), playedAt ?: clock(), course, plan, mode, sides, pairFormat, scoring)
         } catch (e: IllegalArgumentException) {
             throw StoreException(e.message ?: "Composition de partie invalide.")
         }
@@ -222,6 +224,15 @@ class GolfStore(
         if (value == null) q.deleteOutcome(gameId, hole.toLong()) else q.upsertOutcome(gameId, hole.toLong(), value.name)
         refresh()
         return game(gameId)!!
+    }
+
+    /** Change la date et l'heure de la partie. */
+    @Throws(StoreException::class)
+    fun setGameDate(id: String, playedAt: Long): Game {
+        game(id) ?: throw StoreException("Partie introuvable.")
+        q.setGameDate(playedAt, id)
+        refresh()
+        return game(id)!!
     }
 
     /** Arrête la partie avant la fin : le résultat est figé aux trous joués. */

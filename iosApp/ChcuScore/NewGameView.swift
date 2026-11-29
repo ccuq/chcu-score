@@ -18,6 +18,7 @@ struct NewGameView: View {
     @State private var sides: [String: Int] = [:]
     @State private var pairFormat: Int32 = 1
     @State private var resultOnly = false
+    @State private var playedAt = Date()
     @State private var error: String?
 
     private var course: Course? { model.read { $0.course(id: courseId) } }
@@ -103,6 +104,7 @@ struct NewGameView: View {
     @ViewBuilder
     private func courseSection(_ courses: [Course]) -> some View {
         Section("Parcours") {
+            DatePicker("Date et heure", selection: $playedAt, in: ...Date().addingTimeInterval(86_400 * 30))
             if courses.count > 1 {
                 Picker("Parcours", selection: Binding(get: { courseId }, set: { id in
                     if let c = courses.first(where: { $0.id == id }) { selectCourse(c) }
@@ -200,7 +202,8 @@ struct NewGameView: View {
             let g = try app.startGame(
                 courseId: courseId, tours: tours, startHole: Int32(startHole), matchPlay: matchPlay,
                 sideA: members(1), sideB: matchPlay ? members(2) : [],
-                pairFormat: hasPair ? pairFormat : 0, resultOnly: matchPlay && resultOnly
+                pairFormat: hasPair ? pairFormat : 0, resultOnly: matchPlay && resultOnly,
+                playedAt: Int64(playedAt.timeIntervalSince1970 * 1000)
             )
             newId = g.id
         }

@@ -64,7 +64,7 @@ class GolfAppTest {
         val da = a.addPlayer("Daniel", "Noël")
         val c = a.club()
         assertEquals((1..9).toList(), a.startHoleOptions(c.id, c.ids()))
-        var g = a.startGame(c.id, c.ids(), 3, true, listOf(ch.id), listOf(da.id), 0, false)
+        var g = a.startGame(c.id, c.ids(), 3, true, listOf(ch.id), listOf(da.id), 0, false, 0L)
         assertEquals("Trou 3 · Rouge", a.holeTitle(g, 0))
         assertEquals("Trou 3 · Jaune", a.holeTitle(g, 9))
         assertEquals("1/18 · tour 1 · par 3", a.holeSubtitle(g, 0))
@@ -87,7 +87,7 @@ class GolfAppTest {
         val ids = listOf("Christophe" to "Cuq", "Daniel" to "Noël", "Paul" to "Martin", "Jean-Pierre" to "Martin")
             .map { (f, l) -> a.addPlayer(f, l).id }
         val c = a.club()
-        var g = a.startGame(c.id, c.ids().take(1), 1, true, ids.take(2), ids.drop(2), 1, true)
+        var g = a.startGame(c.id, c.ids().take(1), 1, true, ids.take(2), ids.drop(2), 1, true, 0L)
         assertEquals(listOf("CHCU & DANO", "PAMA & JPMA"), a.cardColumns(g))
         g = a.setOutcome(g.id, 0, 1)
         assertEquals("PAMA & JPMA 1 Up · 8 à jouer", a.status(g))
@@ -101,7 +101,7 @@ class GolfAppTest {
         val a = app()
         val ids = listOf("Christophe" to "Cuq", "Daniel" to "Noël", "Paul" to "Martin").map { (f, l) -> a.addPlayer(f, l).id }
         val c = a.club()
-        var g = a.startGame(c.id, c.ids().drop(1), 1, false, ids, emptyList(), 0, false)
+        var g = a.startGame(c.id, c.ids().drop(1), 1, false, ids, emptyList(), 0, false, 0L)
         g = a.setScore(g.id, 0, 0, 4)
         g = a.setScore(g.id, 1, 0, 2)
         g = a.setScore(g.id, 2, 0, 3)
@@ -145,7 +145,7 @@ class GolfAppTest {
         val ch = a.addPlayer("Christophe", "Cuq")
         val da = a.addPlayer("Daniel", "Noël")
         val c = a.club()
-        var g = a.startGame(c.id, c.ids(), 1, true, listOf(ch.id), listOf(da.id), 0, false)
+        var g = a.startGame(c.id, c.ids(), 1, true, listOf(ch.id), listOf(da.id), 0, false, 0L)
         g = a.setScore(g.id, 0, 0, 2)
         g = a.setScore(g.id, 1, 0, 3)
         g = a.stopGame(g.id)
@@ -164,11 +164,25 @@ class GolfAppTest {
         assertEquals(4, choices.size)
         val tours = choices[1].tours
         assertEquals(10, a.defaultStartHole(c.id, tours))
-        val g = a.startGame(c.id, tours, 10, false, listOf(p.id), emptyList(), 0, false)
+        val g = a.startGame(c.id, tours, 10, false, listOf(p.id), emptyList(), 0, false, 0L)
         assertEquals((10..18).toList() + (1..9).toList(), g.holes.map { it.number })
         assertEquals("Trou 10 · Retour", a.holeTitle(g, 0))
         assertEquals("Trou 1 · Aller", a.holeTitle(g, 9))
         assertEquals(listOf(0, 1), g.holes.map { it.tour }.distinct())
         assertTrue(a.formatLabel(g).contains("Retour + Aller"))
+    }
+
+    @Test
+    fun dateDeLaPartie() {
+        val a = app()
+        val p = a.addPlayer("Christophe", "Cuq")
+        val c = a.club()
+        val g = a.startGame(c.id, c.ids().take(1), 1, false, listOf(p.id), emptyList(), 0, false, 1_700_000_000_000L)
+        assertEquals(1_700_000_000_000L, g.createdAt)
+        val moved = a.setGameDate(g.id, 1_800_000_000_000L)
+        assertEquals(1_800_000_000_000L, moved.createdAt)
+        val now = a.startGame(c.id, c.ids().take(1), 1, false, listOf(p.id), emptyList(), 0, false, 0L)
+        assertEquals(0L, now.createdAt) // horloge de test
+        assertEquals(listOf(moved.id, now.id), a.games().map { it.id })
     }
 }

@@ -236,11 +236,13 @@ class GolfApp(val store: GolfStore) {
      * En match play, sideA et sideB sont les deux camps (1 ou 2 joueurs chacun).
      * En stroke play, chaque joueur de sideA joue pour lui-même (sideB est ignoré).
      * pairFormat : 0 = aucun, 1 = scramble, 2 = meilleure balle, 3 = foursome.
+     * playedAt : date et heure de la partie en ms depuis 1970, 0 = maintenant.
      */
     @Throws(StoreException::class)
     fun startGame(
         courseId: String, tours: List<String>, startHole: Int, matchPlay: Boolean,
         sideA: List<String>, sideB: List<String>, pairFormat: Int, resultOnly: Boolean,
+        playedAt: Long,
     ): Game = change {
         val sides = if (matchPlay) listOf(Side(sideA), Side(sideB)) else sideA.map { Side(listOf(it)) }
         val format = when (pairFormat) {
@@ -254,6 +256,7 @@ class GolfApp(val store: GolfStore) {
             if (matchPlay) GameMode.MATCH_PLAY else GameMode.STROKE_PLAY,
             sides, format,
             if (resultOnly) ScoringMode.HOLE_RESULT else ScoringMode.STROKES,
+            playedAt.takeIf { it > 0 },
         )
     }
 
@@ -315,6 +318,10 @@ class GolfApp(val store: GolfStore) {
         else g.balls.all { b -> g.holes.indices.all { g.score(b.index, it) != null } }
 
     fun isStopped(g: Game): Boolean = g.isStopped
+
+    /** Change la date et l'heure de la partie (ms depuis 1970). */
+    @Throws(StoreException::class)
+    fun setGameDate(gameId: String, playedAt: Long): Game = change { store.setGameDate(gameId, playedAt) }
 
     @Throws(StoreException::class)
     fun stopGame(gameId: String): Game = change { store.stopGame(gameId) }

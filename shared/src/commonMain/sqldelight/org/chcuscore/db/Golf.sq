@@ -160,6 +160,9 @@ SELECT * FROM hole_outcome;
 insertGame:
 INSERT INTO game(id, created_at, course_id, course_name, mode, pair_format, scoring, stopped_at) VALUES ?;
 
+setGameDate:
+UPDATE game SET created_at = ? WHERE id = ?;
+
 setGameStopped:
 UPDATE game SET stopped_at = ? WHERE id = ?;
 
