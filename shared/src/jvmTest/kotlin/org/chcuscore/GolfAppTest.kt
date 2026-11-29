@@ -88,10 +88,11 @@ class GolfAppTest {
             .map { (f, l) -> a.addPlayer(f, l).id }
         val c = a.club()
         var g = a.startGame(c.id, c.ids().take(1), 1, true, ids.take(2), ids.drop(2), 1, true, 0L)
-        assertEquals(listOf("CHCU & DANO", "PAMA & JPMA"), a.cardColumns(g))
+        assertEquals(listOf("CHCU & DANO", "", "PAMA & JPMA", ""), a.cardColumns(g))
+        assertEquals(listOf(1, 3), a.leadColumns(g))
         g = a.setOutcome(g.id, 0, 1)
         assertEquals("PAMA & JPMA 1 Up · 8 à jouer", a.status(g))
-        assertEquals(listOf("", "✓"), a.scorecard(g)[0].rows[0].cells)
+        assertEquals(listOf("", "", "✓", "1 Up"), a.scorecard(g)[0].rows[0].cells)
         g = a.setOutcome(g.id, 0, -1)
         assertEquals(-1, a.outcomeValue(g, 0))
     }
@@ -225,11 +226,18 @@ class GolfAppTest {
         val coups = listOf(2 to 3, 3 to 3, 4 to 3, 2 to 3, 2 to 3, 2 to 3, 2 to 3, 3 to 2)
         coups.forEachIndexed { h, (x, y) -> g = a.setScore(g.id, 0, h, x); g = a.setScore(g.id, 1, h, y) }
         assertEquals(
-            listOf("CHCU 1 Up", "CHCU 1 Up", "Égalité", "CHCU 1 Up", "CHCU 2 Up", "CHCU 3 Up · dormie",
+            listOf("CHCU 1 Up", "CHCU 1 Up", "Égalité", "CHCU 1 Up", "CHCU 2 Up", "CHCU 3 Up",
                 "CHCU gagne 4 & 2", "Hors match", ""),
             a.matchProgress(g),
         )
         assertEquals("CHCU 1 Up", a.scorecard(g)[0].rows[0].match)
+        val rows = a.scorecard(g)[0].rows
+        assertEquals(listOf("2", "1 Up", "3", ""), rows[0].cells)
+        assertEquals(listOf("4", "=", "3", "="), rows[2].cells)
+        assertEquals(listOf("2", "4 & 2", "3", ""), rows[6].cells)
+        assertEquals(listOf("3", "", "2", ""), rows[7].cells) // hors match
+        assertEquals(0, rows[0].winnerColumn)
+        assertEquals(2, rows[7].winnerColumn)
         assertTrue(a.shareText(g, "29/11/2026").contains("Trou 1 : CHCU 2, DANO 3 · CHCU 1 Up"))
     }
 }

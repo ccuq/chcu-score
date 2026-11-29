@@ -67,8 +67,7 @@ data class MatchStatus(
         if (remaining == 0) return "Match nul"
         if (lead == 0) return "Égalité · $remaining à jouer"
         val name = sideNames[if (lead > 0) 0 else 1]
-        val dormie = if (kotlin.math.abs(lead) == remaining) " · dormie" else ""
-        return "$name ${kotlin.math.abs(lead)} Up · $remaining à jouer$dormie"
+        return "$name ${kotlin.math.abs(lead)} Up · $remaining à jouer"
     }
 }
 

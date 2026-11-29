@@ -111,7 +111,7 @@ struct ScorecardContent: View {
     var body: some View {
         let columns = model.read { $0.cardColumns(g: game) }
         let sections = model.read { $0.scorecard(g: game) }
-        let isMatch = model.read { $0.isMatchPlay(g: game) }
+        let leadColumns = Set(model.read { $0.leadColumns(g: game) }.map { Int($0.intValue) })
         VStack(alignment: .leading, spacing: 14) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(model.read { $0.status(g: game) }).font(.title3.bold())
@@ -121,12 +121,12 @@ struct ScorecardContent: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             ForEach(sections.indices, id: \.self) { i in
-                section(sections[i], columns: columns, showMatch: isMatch)
+                section(sections[i], columns: columns, leadColumns: leadColumns)
             }
         }
     }
 
-    private func section(_ s: CardSection, columns: [String], showMatch: Bool) -> some View {
+    private func section(_ s: CardSection, columns: [String], leadColumns: Set<Int>) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(s.title).font(.headline)
             Grid(alignment: .center, horizontalSpacing: 6, verticalSpacing: 6) {
@@ -135,9 +135,6 @@ struct ScorecardContent: View {
                     Text("Par")
                     ForEach(columns.indices, id: \.self) { c in
                         Text(columns[c]).lineLimit(1).minimumScaleFactor(0.6)
-                    }
-                    if showMatch {
-                        Text("Match").gridColumnAlignment(.leading)
                     }
                 }
                 .font(.caption.bold())
@@ -149,23 +146,25 @@ struct ScorecardContent: View {
                         Text(row.label)
                         Text(row.par).foregroundStyle(.secondary)
                         ForEach(row.cells.indices, id: \.self) { c in
-                            Text(row.cells[c])
-                                .fontWeight(Int(row.winnerColumn) == c ? .bold : .regular)
-                                .padding(.horizontal, 6)
-                                .padding(.vertical, 2)
-                                .background {
-                                    if Int(row.winnerColumn) == c {
-                                        Capsule().fill(Color.green.opacity(0.25))
+                            if leadColumns.contains(c) {
+                                // Avance du camp en tête (« 1 Up », « 3 & 2 ») à droite de ses scores.
+                                Text(row.cells[c])
+                                    .font(.caption.bold())
+                                    .foregroundStyle(.green)
+                                    .lineLimit(1)
+                                    .fixedSize()
+                                    .gridColumnAlignment(.leading)
+                            } else {
+                                Text(row.cells[c])
+                                    .fontWeight(Int(row.winnerColumn) == c ? .bold : .regular)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background {
+                                        if Int(row.winnerColumn) == c {
+                                            Capsule().fill(Color.green.opacity(0.25))
+                                        }
                                     }
-                                }
-                        }
-                        if showMatch {
-                            Text(row.match)
-                                .font(.caption)
-                                .foregroundStyle(row.match == "Hors match" ? .secondary : .primary)
-                                .lineLimit(2)
-                                .minimumScaleFactor(0.7)
-                                .frame(minWidth: 90, alignment: .leading)
+                            }
                         }
                     }
                     .font(row.isTotal ? .subheadline.bold() : .body)

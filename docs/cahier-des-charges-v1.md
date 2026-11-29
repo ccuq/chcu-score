@@ -47,14 +47,14 @@ Un code saisi à la main et déjà pris est refusé de la même façon.
 ## Pendant la partie
 - Saisie sur un seul téléphone, trou par trou. Mode de saisie choisi à la création de la partie : nombre de coups (totaux et carte de score), ou, en match play uniquement, résultat du trou seul (gagné, perdu, partagé) en un geste.
 - Calculs en brut uniquement, en match play comme en stroke play.
-- État du match affiché en permanence : égalité, x Up, dormie, match gagné x & y.
+- État du match affiché en permanence : égalité, x Up, match gagné x & y.
 - Une fois le match joué, les trous restants peuvent être saisis pour le total de coups.
 - La partie peut être terminée avant la fin, après confirmation : le résultat est figé aux trous joués (« Terminée · CHCU 1 Up après 7 trous ») et la saisie est bloquée. On peut la reprendre ensuite si besoin.
 
 ## Fin de partie
 - Un bouton « Terminer la partie » termine la partie d'un appui et ramène à la liste des parties. Il apparaît sur le dernier trou et, en match play, dès que le match est joué avant la fin (ex. 3 & 2) : on peut alors terminer, ou continuer hors match pour noter les coups des trous restants.
 - Résultat (match play, ou classement en stroke play) et carte de score : coups trou par trou, totaux par tour et total général, écart au par.
-- En match play, la carte indique après chaque trou l'état du match (« CHCU 1 Up », « Égalité », « dormie », « CHCU gagne 3 & 2 », puis « Hors match » pour les trous joués ensuite). L'envoi par mail ou message le reprend.
+- En match play, la carte comporte à droite des scores de chaque camp une colonne d'avance : après chaque trou, « 1 Up », « 2 Up »… s'affiche à côté du camp en tête, « = » à côté des deux en cas d'égalité, et « 3 & 2 » sur le trou où le match se décide. Les trous joués ensuite (hors match) n'ont plus d'avance. L'envoi par mail ou message reprend l'état du match trou par trou.
 - Envoi facultatif par mail ou par message aux joueurs dont les coordonnées sont renseignées : texte (résultat et scores trou par trou) accompagné d'une image de la carte.
 - Historique de toutes les parties.
 

@@ -40,10 +40,10 @@ class GameTest {
     }
 
     @Test
-    fun dormieEtNul() {
+    fun uneAvanceAvantDernierTrouEtNul() {
         val base = game(GameMode.MATCH_PLAY, listOf(Side(listOf("a")), Side(listOf("b"))))
         val dormie = base.play(listOf(2, 3, 3, 3, 3, 3, 3, 3), listOf(3, 3, 3, 3, 3, 3, 3, 3))
-        assertEquals("CHCU 1 Up · 1 à jouer · dormie", dormie.matchStatus().describe(names))
+        assertEquals("CHCU 1 Up · 1 à jouer", dormie.matchStatus().describe(names))
         val nul = dormie.withScore(0, 8, 4).withScore(1, 8, 3)
         assertEquals("Match nul", nul.matchStatus().describe(names))
     }
