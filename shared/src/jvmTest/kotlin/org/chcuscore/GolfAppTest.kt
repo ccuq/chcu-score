@@ -185,4 +185,16 @@ class GolfAppTest {
         assertEquals(0L, now.createdAt) // horloge de test
         assertEquals(listOf(moved.id, now.id), a.games().map { it.id })
     }
+
+    @Test
+    fun partieCompleteTermineeGardeSonResultat() {
+        val a = app()
+        val ch = a.addPlayer("Christophe", "Cuq")
+        val da = a.addPlayer("Daniel", "Noël")
+        val c = a.club()
+        var g = a.startGame(c.id, c.ids().take(1), 1, true, listOf(ch.id), listOf(da.id), 0, false, 0L)
+        repeat(9) { h -> g = a.setScore(g.id, 0, h, 3); g = a.setScore(g.id, 1, h, 3) }
+        g = a.stopGame(g.id)
+        assertEquals("Match nul", a.status(g))
+    }
 }

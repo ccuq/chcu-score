@@ -4,6 +4,7 @@ import Shared
 /// Saisie de la partie, un écran par trou (on glisse pour changer de trou).
 struct GameView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
     let gameId: String
     @State private var hole = -1
     @State private var showCard = false
@@ -18,13 +19,17 @@ struct GameView: View {
                 StatusBanner(game: g)
                 TabView(selection: $hole) {
                     ForEach(0..<count, id: \.self) { i in
-                        HoleView(game: g, hole: i, isLast: i == count - 1) {
+                        HoleView(game: g, hole: i, isLast: i == count - 1, onNext: {
                             if i < count - 1 {
                                 withAnimation { hole = i + 1 }
                             } else {
                                 showCard = true
                             }
-                        }
+                        }, onFinish: {
+                            // Dernier trou : on termine la partie et on revient à la liste.
+                            error = model.write { _ = try $0.stopGame(gameId: gameId) }
+                            if error == nil { dismiss() }
+                        })
                         .tag(i)
                     }
                 }
@@ -117,6 +122,7 @@ struct HoleView: View {
     let hole: Int
     let isLast: Bool
     let onNext: () -> Void
+    let onFinish: () -> Void
     @State private var error: String?
 
     private var h: Int32 { Int32(hole) }
@@ -160,6 +166,15 @@ struct HoleView: View {
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+
+                if isLast && !model.read({ $0.isStopped(g: game) }) {
+                    Button(action: onFinish) {
+                        Label("Terminer la partie", systemImage: "flag.checkered")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.large)
+                }
             }
             .padding()
         }

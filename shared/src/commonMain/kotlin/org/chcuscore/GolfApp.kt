@@ -298,7 +298,8 @@ class GolfApp(val store: GolfStore) {
         val names = sideNames(g)
         if (isMatchPlay(g)) {
             val s = g.matchStatus()
-            if (!g.isStopped || s.decision != null) return s.describe(names)
+            // Partie complète ou match déjà joué : résultat normal, même si elle a été marquée terminée.
+            if (!g.isStopped || s.decision != null || s.remaining == 0) return s.describe(names)
             val after = "après ${s.played} trou${if (s.played > 1) "s" else ""}"
             return when {
                 s.played == 0 -> "Terminée avant le premier trou"
