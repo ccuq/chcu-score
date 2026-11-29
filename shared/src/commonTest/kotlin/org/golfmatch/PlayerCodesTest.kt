@@ -36,4 +36,13 @@ class PlayerCodesTest {
         assertNotNull(PlayerCodes.check("A", emptySet()))
         assertNotNull(PlayerCodes.check("ABCDE", emptySet()))
     }
+
+    @Test
+    fun sansNom() {
+        assertEquals("CHRI", PlayerCodes.propose("Christophe", "", emptySet()))
+        assertEquals("CHRS", PlayerCodes.propose("Christophe", " ", setOf("CHRI")))
+        assertEquals("JEAN", PlayerCodes.propose("Jean-Pierre", "", emptySet()))
+        assertEquals("LEA", PlayerCodes.propose("Léa", "", emptySet()))
+        assertNull(PlayerCodes.propose("Léa", "", setOf("LEA")))
+    }
 }

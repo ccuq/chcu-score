@@ -17,6 +17,8 @@ Règle de proposition du code (en majuscules, sans accents) :
 
 Exemples : Christophe Cuq → CHCU, Jean-Pierre Martin → JPMA.
 
+Sans nom : les 4 premières lettres du prénom (Christophe → CHRI, Jean-Pierre → JEAN). En cas de doublon, les 3 premières suivies de la 5e, puis de la 6e, etc. (CHRS).
+
 Le code est unique. Si le code proposé est déjà pris, l'appli propose directement une variante libre :
 1. la 1re lettre du nom suivie de sa 3e, puis de sa 4e, etc. (Cuq → CHCQ) ;
 2. si le nom est épuisé, même principe sur le prénom simple : 1re lettre suivie de la 3e, puis de la 4e, etc. (Christophe → CRCU) ;

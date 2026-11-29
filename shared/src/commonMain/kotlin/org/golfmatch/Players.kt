@@ -23,6 +23,7 @@ data class Player(
  * d'un prénom composé, suivies des 2 premières lettres du nom (Christophe Cuq → CHCU).
  * En cas de doublon : 1re lettre du nom puis sa 3e, sa 4e… (CHCQ), puis, pour un
  * prénom simple, 1re lettre du prénom puis sa 3e, sa 4e… (CRCU).
+ * Sans nom : 4 premières lettres du prénom (CHRI), puis 3 premières et la 5e, la 6e… (CHRS).
  */
 object PlayerCodes {
 
@@ -51,6 +52,7 @@ object PlayerCodes {
     fun candidates(firstName: String, lastName: String): List<String> {
         val names = givenNames(firstName)
         val last = letters(lastName)
+        if (last.isEmpty()) return firstNameOnly(names.joinToString(""))
         val compound = names.size > 1
         val first = names.firstOrNull() ?: ""
         val firstPart = if (compound) names.joinToString("") { it.take(1) }.take(2) else first.take(2)
@@ -63,6 +65,17 @@ object PlayerCodes {
         if (!compound) {
             for (k in 2 until first.length) result += "" + first[0] + first[k] + last.take(2)
         }
+        return result.filter(::isValid)
+    }
+
+    /**
+     * Sans nom : les 4 premières lettres du prénom (Christophe → CHRI) ;
+     * en cas de doublon, les 3 premières suivies de la 5e, de la 6e… (CHRS, CHRT…).
+     */
+    private fun firstNameOnly(first: String): List<String> {
+        val result = LinkedHashSet<String>()
+        result += first.take(4)
+        for (k in 4 until first.length) result += first.take(3) + first[k]
         return result.filter(::isValid)
     }
 
