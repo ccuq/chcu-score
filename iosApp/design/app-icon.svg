@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2F8F4E"/><stop offset="1" stop-color="#14532D"/>
+    </linearGradient>
+    <radialGradient id="green" cx="0.5" cy="0.45" r="0.6">
+      <stop offset="0" stop-color="#6CCB6F"/><stop offset="1" stop-color="#3FA14A"/>
+    </radialGradient>
+    <radialGradient id="ball" cx="0.38" cy="0.35" r="0.7">
+      <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#D7DEE2"/>
+    </radialGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <text x="512" y="250" text-anchor="middle" font-family="Inter" font-weight="800" font-size="170" letter-spacing="12" fill="#FFFFFF">CHCU</text>
+  <ellipse cx="512" cy="640" rx="330" ry="105" fill="url(#green)"/>
+  <ellipse cx="536" cy="640" rx="40" ry="16" fill="#0B2E17"/>
+  <rect x="529" y="318" width="14" height="324" rx="7" fill="#F5F5F5"/>
+  <path d="M543 326 L720 378 L543 434 Z" fill="#E53935"/>
+  <circle cx="410" cy="620" r="40" fill="url(#ball)"/>
+  <text x="512" y="890" text-anchor="middle" font-family="Inter" font-weight="700" font-size="130" letter-spacing="8" fill="#FFFFFF">Score</text>
+</svg>
