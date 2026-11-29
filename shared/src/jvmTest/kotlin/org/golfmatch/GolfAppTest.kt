@@ -154,4 +154,21 @@ class GolfAppTest {
         g = a.resumeGame(g.id)
         assertEquals("CHCU 1 Up · 17 à jouer", a.status(g))
     }
+
+    @Test
+    fun dixHuitTrousRetourPuisAller() {
+        val a = app()
+        val p = a.addPlayer("Christophe", "Cuq")
+        val c = a.saveCourse(a.createCourseDraft(1, "Dix-huit"))
+        val choices = a.roundChoices(c)
+        assertEquals(4, choices.size)
+        val tours = choices[1].tours
+        assertEquals(10, a.defaultStartHole(c.id, tours))
+        val g = a.startGame(c.id, tours, 10, false, listOf(p.id), emptyList(), 0, false)
+        assertEquals((10..18).toList() + (1..9).toList(), g.holes.map { it.number })
+        assertEquals("Trou 10 · Retour", a.holeTitle(g, 0))
+        assertEquals("Trou 1 · Aller", a.holeTitle(g, 9))
+        assertEquals(listOf(0, 1), g.holes.map { it.tour }.distinct())
+        assertTrue(a.formatLabel(g).contains("Retour + Aller"))
+    }
 }

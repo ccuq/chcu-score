@@ -209,10 +209,18 @@ class GolfApp(val store: GolfStore) {
     fun roundChoices(c: Course): List<RoundChoice> = when (c.layout) {
         CourseLayout.NINE -> emptyList()
         CourseLayout.EIGHTEEN -> listOf(
-            RoundChoice("18 trous", listOf(c.loops[0].id, c.loops[1].id)),
+            RoundChoice("18 trous (aller puis retour)", listOf(c.loops[0].id, c.loops[1].id)),
+            RoundChoice("18 trous (retour puis aller)", listOf(c.loops[1].id, c.loops[0].id)),
             RoundChoice("9 aller", listOf(c.loops[0].id)),
             RoundChoice("9 retour", listOf(c.loops[1].id)),
         )
+    }
+
+    /** Trou de départ par défaut : le premier trou du premier tour (10 pour « retour puis aller »). */
+    fun defaultStartHole(courseId: String, tours: List<String>): Int {
+        val c = course(courseId) ?: return 1
+        if (tours.isEmpty()) return 1
+        return c.loop(tours[0]).holes.minOf { it.number }
     }
 
     /** Trous possibles pour le départ en shotgun. */

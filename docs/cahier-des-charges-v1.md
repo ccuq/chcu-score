@@ -42,7 +42,7 @@ Un code saisi à la main et déjà pris est refusé de la même façon.
 - Pour tout camp de deux joueurs, formule choisie au départ : scramble (un score d'équipe par trou), meilleure balle (score de chaque joueur, meilleur retenu) ou foursome (une balle jouée alternativement).
 - Composition de la partie selon le type de parcours :
   - boucles de 9 trous : deux sélecteurs, premier tour (une des boucles) et second tour (Rien ou une des boucles, y compris la même) ;
-  - 18 trous : 18 trous, 9 aller (1 à 9) ou 9 retour (10 à 18).
+  - 18 trous : 18 trous aller puis retour, 18 trous retour puis aller (départ par défaut du 10), 9 aller (1 à 9) ou 9 retour (10 à 18).
 
 ## Pendant la partie
 - Saisie sur un seul téléphone, trou par trou. Mode de saisie choisi à la création de la partie : nombre de coups (totaux et carte de score), ou, en match play uniquement, résultat du trou seul (gagné, perdu, partagé) en un geste.

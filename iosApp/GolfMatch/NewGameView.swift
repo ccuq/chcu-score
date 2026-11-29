@@ -134,6 +134,10 @@ struct NewGameView: View {
                 .onChange(of: options) { _, new in
                     if !new.contains(startHole) { startHole = new.first ?? 1 }
                 }
+                .onChange(of: tours.first ?? "") { _, _ in
+                    // Nouveau premier tour : on repart de son premier trou (10 pour « retour puis aller »).
+                    startHole = Int(model.read { $0.defaultStartHole(courseId: courseId, tours: tours) })
+                }
             }
         }
     }
