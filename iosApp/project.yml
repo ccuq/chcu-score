@@ -1,7 +1,7 @@
 # Projet Xcode généré par XcodeGen : `cd iosApp && xcodegen`, puis ouvrir ChcuScore.xcodeproj.
 name: ChcuScore
 options:
-  bundleIdPrefix: io.github.ccuq
+  bundleIdPrefix: fr.chcu
   deploymentTarget:
     iOS: "17.0"
   developmentLanguage: fr
@@ -28,7 +28,7 @@ targets:
     settings:
       base:
         PRODUCT_NAME: ChcuScore
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.ccuq.chcuscore
+        PRODUCT_BUNDLE_IDENTIFIER: fr.chcu.chcuscore
         MARKETING_VERSION: "0.1"
         CURRENT_PROJECT_VERSION: "1"
         TARGETED_DEVICE_FAMILY: "1"
