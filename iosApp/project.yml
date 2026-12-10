@@ -11,6 +11,27 @@ targets:
     platform: iOS
     sources:
       - ChcuScore
+    # Fichiers générés par `xcodegen` (non suivis par git) : droits iCloud et Info.plist.
+    entitlements:
+      path: ChcuScore/ChcuScore.entitlements
+      properties:
+        com.apple.developer.icloud-container-identifiers:
+          - iCloud.fr.chcu.chcuscore
+        com.apple.developer.icloud-services:
+          - CloudDocuments
+        com.apple.developer.ubiquity-container-identifiers:
+          - iCloud.fr.chcu.chcuscore
+    info:
+      path: ChcuScore/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        # Dossier « CHCU Score » visible dans l'appli Fichiers (iCloud Drive), où va la sauvegarde automatique.
+        NSUbiquitousContainers:
+          iCloud.fr.chcu.chcuscore:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: CHCU Score
+            NSUbiquitousContainerSupportedFolderLevels: None
     preBuildScripts:
       - name: Compiler la partie Kotlin
         basedOnDependencyAnalysis: false
@@ -29,8 +50,8 @@ targets:
       base:
         PRODUCT_NAME: ChcuScore
         PRODUCT_BUNDLE_IDENTIFIER: fr.chcu.chcuscore
-        MARKETING_VERSION: "0.1"
-        CURRENT_PROJECT_VERSION: "1"
+        MARKETING_VERSION: "0.2"
+        CURRENT_PROJECT_VERSION: "2"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
         # Équipe de signature, lue dans la variable d'environnement CHCUSCORE_TEAM au moment de `xcodegen`

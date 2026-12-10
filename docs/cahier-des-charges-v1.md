@@ -2,7 +2,7 @@
 
 Appli mobile de saisie de score en match play, conçue pour un club compact 9 trous par 3, d'abord sur iPhone puis sur Android.
 
-Choix technique : Kotlin Multiplatform, avec la logique partagée et des écrans natifs (SwiftUI sur iPhone et Apple Watch, Jetpack Compose sur Android). Code source disponible sur le dépôt GitHub public ccuq/chcu-score, pour un usage non commercial : licence PolyForm Noncommercial 1.0.0 pour le code, CC BY-NC 4.0 pour la documentation et l'icône. Installation sur iPhone via Xcode avec un Apple ID gratuit (réinstallation tous les 7 jours, données conservées).
+Choix technique : Kotlin Multiplatform, avec la logique partagée et des écrans natifs (SwiftUI sur iPhone et Apple Watch, Jetpack Compose sur Android). Code source disponible sur le dépôt GitHub public ccuq/chcu-score, pour un usage non commercial : licence PolyForm Noncommercial 1.0.0 pour le code, CC BY-NC 4.0 pour la documentation et l'icône. Installation sur iPhone via Xcode avec un compte développeur Apple payant (installation valable un an, sauvegarde automatique sur iCloud).
 
 ## Joueurs
 - Fiche : prénom, nom, index, code de 2 à 4 lettres (modifiable), couleur, e-mail et téléphone facultatifs.
@@ -47,7 +47,7 @@ Un code saisi à la main et déjà pris est refusé de la même façon.
 ## Pendant la partie
 - Saisie sur un seul téléphone, trou par trou. Mode de saisie choisi à la création de la partie : nombre de coups (totaux et carte de score), ou, en match play uniquement, résultat du trou seul (gagné, perdu, partagé) en un geste.
 - Calculs en brut uniquement, en match play comme en stroke play.
-- État du match affiché en permanence : égalité, x Up, match gagné x & y.
+- État du match affiché en permanence : égalité, x Up, match gagné x & y. Sur la page du trou, il figure à côté du nom du camp qui mène (« 2 Up », puis « 3 & 2 » une fois le match joué ; « = » à côté des deux camps en cas d'égalité), dont les cases de saisie sont mises en évidence en vert ; le nombre de trous à jouer s'affiche sous le numéro du trou. En stroke play, le classement reste affiché en haut de l'écran.
 - Une fois le match joué, les trous restants peuvent être saisis pour le total de coups.
 - La partie peut être terminée avant la fin, après confirmation : le résultat est figé aux trous joués (« Terminée · CHCU 1 Up après 7 trous ») et la saisie est bloquée. On peut la reprendre ensuite si besoin.
 
@@ -56,12 +56,20 @@ Un code saisi à la main et déjà pris est refusé de la même façon.
 - Résultat (match play, ou classement en stroke play) et carte de score : coups trou par trou, totaux par tour et total général, écart au par.
 - En match play, la carte comporte à droite des scores de chaque camp une colonne d'avance : après chaque trou, « 1 Up », « 2 Up »… s'affiche à côté du camp en tête, « = » à côté des deux en cas d'égalité, et « 3 & 2 » sur le trou où le match se décide. Les trous joués ensuite (hors match) n'ont plus d'avance. L'envoi par mail ou message reprend l'état du match trou par trou.
 - Envoi facultatif par mail ou par message aux joueurs dont les coordonnées sont renseignées : texte (résultat et scores trou par trou) accompagné d'une image de la carte.
-- Historique de toutes les parties.
+- Historique de toutes les parties. Une partie supprimée est masquée, puis effacée définitivement deux mois après sa suppression ; d'ici là, on peut la rétablir depuis « Parties supprimées » dans les Réglages.
+
+## Affichage
+- Apparence au choix dans les Réglages : automatique (selon le réglage de l'iPhone), clair ou sombre. Le choix est conservé.
 
 ## Sauvegarde
 - Données stockées sur le téléphone et incluses dans sa sauvegarde (iCloud sur iPhone).
-- Export et import manuels d'un fichier de sauvegarde.
-- Synchronisation iCloud (CloudKit) possible uniquement avec le compte développeur Apple payant.
+- Sauvegarde automatique dans le dossier iCloud Drive de l'appli (« CHCU Score » dans Fichiers) : un seul fichier, remplacé à chaque sauvegarde, en quittant l'appli et à la fin de chaque partie. Il contient toutes les données (joueurs, parcours et parties, y compris les parties masquées) et reste disponible même si l'appli est supprimée. Rien n'est sauvegardé tant que l'appli est vide, pour ne pas écraser une sauvegarde existante.
+- Les Réglages affichent la date de la dernière sauvegarde automatique, ou signalent qu'iCloud n'est pas disponible.
+- Restauration, après confirmation, depuis la sauvegarde iCloud ou depuis un fichier choisi ailleurs (téléphone, iCloud Drive, Nextcloud…) : elle remplace toutes les données.
+- Premier lancement sans données : l'appli propose de restaurer la sauvegarde iCloud si elle en trouve une, de choisir un fichier ailleurs, ou de commencer avec une appli vide.
+- Envoi de la sauvegarde par le menu de partage (Mail, Nextcloud, AirDrop, Fichiers…).
+- Sur Android : sauvegarde automatique standard du système (Google Drive), même format de fichier, mêmes fonctions de restauration et d'envoi.
+- Synchronisation entre appareils et partage de parties (CloudKit) : plus tard, si le besoin se présente.
 
 ## Versions ultérieures
 - Stableford et calculs en net.

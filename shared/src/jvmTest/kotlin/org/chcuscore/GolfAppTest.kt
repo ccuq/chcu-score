@@ -58,6 +58,44 @@ class GolfAppTest {
     }
 
     @Test
+    fun etatDuMatchACoteDuCampQuiMene() {
+        val a = app()
+        val ch = a.addPlayer("Christophe", "Cuq")
+        val da = a.addPlayer("Daniel", "Noël")
+        val c = a.club()
+        // Une seule boucle : 9 trous.
+        var g = a.startGame(c.id, c.ids().take(1), 1, true, listOf(ch.id), listOf(da.id), 0, true, 0L)
+        assertEquals(listOf("", ""), a.sideLeadTexts(g))
+        assertEquals(-1, a.leadingSide(g))
+        assertEquals("9 trous à jouer", a.remainingText(g))
+        g = a.setOutcome(g.id, 0, 2) // partagé
+        assertEquals(listOf("=", "="), a.sideLeadTexts(g))
+        assertEquals(-1, a.leadingSide(g))
+        g = a.setOutcome(g.id, 1, 1)
+        assertEquals(listOf("", "1 Up"), a.sideLeadTexts(g))
+        assertEquals(1, a.leadingSide(g))
+        assertEquals("7 trous à jouer", a.remainingText(g))
+        // DANO gagne les trous 3 à 6 : 5 Up avec 3 trous à jouer, le match est joué (5 & 3).
+        (2..5).forEach { g = a.setOutcome(g.id, it, 1) }
+        assertEquals(listOf("", "5 & 3"), a.sideLeadTexts(g))
+        assertEquals(1, a.leadingSide(g))
+        assertEquals("", a.remainingText(g))
+    }
+
+    @Test
+    fun pasDEtatDuMatchEnStrokePlay() {
+        val a = app()
+        val ids = listOf("Christophe" to "Cuq", "Daniel" to "Noël").map { (f, l) -> a.addPlayer(f, l).id }
+        val c = a.club()
+        var g = a.startGame(c.id, c.ids().take(1), 1, false, ids, emptyList(), 0, false, 0L)
+        g = a.setScore(g.id, 0, 0, 2)
+        g = a.setScore(g.id, 1, 0, 4)
+        assertEquals(listOf("", ""), a.sideLeadTexts(g))
+        assertEquals(-1, a.leadingSide(g))
+        assertEquals("", a.remainingText(g))
+    }
+
+    @Test
     fun partieMatchPlayEtCarte() {
         val a = app()
         val ch = a.addPlayer("Christophe", "Cuq", "c@example.org")

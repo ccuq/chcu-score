@@ -100,7 +100,7 @@ class StoreTest {
     }
 
     @Test
-    fun supprimerUnePartie() {
+    fun supprimerUnePartieLaMasque() {
         val s = store()
         val a = s.addPlayer("Christophe", "Cuq")
         val course = s.saveCourse(Fixtures.compact.copy(id = ""))
@@ -108,6 +108,44 @@ class StoreTest {
         s.setScore(g.id, 0, 0, 3)
         s.removeGame(g.id)
         assertTrue(s.games.isEmpty())
+        assertEquals(listOf(g.id), s.deletedGames.map { it.id })
+        // Masquée, elle figure dans la sauvegarde avec sa date de suppression.
+        val copy = store().apply { importJson(s.exportJson()) }
+        assertEquals(s.data, copy.data)
+        assertTrue(copy.games.isEmpty())
+
+        val restored = s.restoreGame(g.id)
+        assertTrue(!restored.isDeleted)
+        assertEquals(3, restored.score(0, 0))
+        assertEquals(listOf(g.id), s.games.map { it.id })
+        assertTrue(s.deletedGames.isEmpty())
+    }
+
+    @Test
+    fun partiesSupprimeesEffaceesApresDeuxMois() {
+        var now = 1_000L
+        val s = GolfStore(JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY, Properties(), GolfDatabase.Schema), clock = { now }, newId = { "id${counter++}" })
+        val a = s.addPlayer("Christophe", "Cuq")
+        val course = s.saveCourse(Fixtures.compact.copy(id = ""))
+        val old = s.startGame(course.id, RoundPlan(listOf("R")), GameMode.STROKE_PLAY, listOf(Side(listOf(a.id))))
+        val recent = s.startGame(course.id, RoundPlan(listOf("R")), GameMode.STROKE_PLAY, listOf(Side(listOf(a.id))))
+        s.setScore(old.id, 0, 0, 4)
+        s.removeGame(old.id)
+        now += GolfStore.DELETED_RETENTION_MS - 1
+        s.removeGame(recent.id)
+        assertEquals(0, s.purgeDeletedGames()) // pas encore deux mois
+        now += 2
+        assertEquals(1, s.purgeDeletedGames())
+        assertEquals(listOf(recent.id), s.deletedGames.map { it.id })
+        assertEquals(null, s.game(old.id))
+    }
+
+    @Test
+    fun appliVide() {
+        val s = store()
+        assertTrue(s.isEmpty)
+        s.addPlayer("Christophe", "Cuq")
+        assertTrue(!s.isEmpty)
     }
 
     @Test
@@ -180,6 +218,9 @@ class StoreTest {
         val s = store(url)
         val g = s.game("g1")!!
         assertTrue(!g.isStopped)
+        assertTrue(!g.isDeleted)
         assertEquals("Club", g.courseName)
+        s.removeGame("g1")
+        assertTrue(s.game("g1")!!.isDeleted)
     }
 }

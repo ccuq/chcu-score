@@ -1,0 +1,2 @@
+-- Version 2 → 3 : parties supprimées masquées avant d'être effacées.
+ALTER TABLE game ADD COLUMN deleted_at INTEGER;

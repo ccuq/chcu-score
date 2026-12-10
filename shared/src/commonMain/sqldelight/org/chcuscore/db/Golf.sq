@@ -97,7 +97,9 @@ CREATE TABLE game (
     pair_format TEXT,
     scoring TEXT NOT NULL DEFAULT 'STROKES',
     -- Horodatage de l'arrêt avant la fin ; null tant que la partie n'est pas arrêtée.
-    stopped_at INTEGER
+    stopped_at INTEGER,
+    -- Horodatage de la suppression ; la partie est masquée puis effacée deux mois après.
+    deleted_at INTEGER
 );
 
 -- Trous de la partie, figés à sa création, dans l'ordre de jeu.
@@ -158,13 +160,20 @@ allOutcomes:
 SELECT * FROM hole_outcome;
 
 insertGame:
-INSERT INTO game(id, created_at, course_id, course_name, mode, pair_format, scoring, stopped_at) VALUES ?;
+INSERT INTO game(id, created_at, course_id, course_name, mode, pair_format, scoring, stopped_at, deleted_at) VALUES ?;
 
 setGameDate:
 UPDATE game SET created_at = ? WHERE id = ?;
 
 setGameStopped:
 UPDATE game SET stopped_at = ? WHERE id = ?;
+
+setGameDeleted:
+UPDATE game SET deleted_at = ? WHERE id = ?;
+
+-- Parties supprimées avant la date donnée, à effacer définitivement.
+expiredGames:
+SELECT id FROM game WHERE deleted_at IS NOT NULL AND deleted_at < ?;
 
 upsertOutcome:
 INSERT OR REPLACE INTO hole_outcome(game_id, hole_order, outcome) VALUES (?, ?, ?);

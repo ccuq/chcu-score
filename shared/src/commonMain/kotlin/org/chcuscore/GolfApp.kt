@@ -64,6 +64,11 @@ class GolfApp(val store: GolfStore) {
 
     private inline fun <T> change(block: () -> T): T = block().also { revision++ }
 
+    init {
+        // Les parties supprimées depuis plus de deux mois sont effacées au lancement.
+        store.purgeDeletedGames()
+    }
+
     // ---- Joueurs ----
 
     fun players(): List<Player> = store.activePlayers
@@ -268,7 +273,20 @@ class GolfApp(val store: GolfStore) {
 
     fun game(id: String): Game? = store.game(id)
 
+    /** Supprime la partie : elle est masquée et reste rétablissable pendant deux mois. */
     fun removeGame(id: String) = change { store.removeGame(id) }
+
+    /** Parties supprimées, encore rétablissables. */
+    fun deletedGames(): List<Game> = store.deletedGames
+
+    @Throws(StoreException::class)
+    fun restoreGame(id: String): Game = change { store.restoreGame(id) }
+
+    /** Date d'effacement définitif d'une partie supprimée (ms depuis 1970), 0 si elle n'est pas supprimée. */
+    fun eraseDate(g: Game): Long = g.deletedAt?.let { it + GolfStore.DELETED_RETENTION_MS } ?: 0L
+
+    /** Vrai si l'appli ne contient encore aucune donnée : rien à sauvegarder, accueil du premier lancement. */
+    fun isEmpty(): Boolean = store.isEmpty
 
     fun isMatchPlay(g: Game): Boolean = g.mode == GameMode.MATCH_PLAY
 
@@ -355,6 +373,43 @@ class GolfApp(val store: GolfStore) {
 
     /** Par du trou, 0 s'il n'est pas renseigné. */
     fun holePar(g: Game, hole: Int): Int = g.holes[hole].par ?: 0
+
+    /**
+     * État du match à afficher à côté de chaque camp sur la page du trou : « 2 Up » (ou « 3 & 2 »
+     * une fois le match joué) à côté du camp qui mène, « = » à côté des deux en cas d'égalité,
+     * rien avant le premier trou ni en stroke play.
+     */
+    fun sideLeadTexts(g: Game): List<String> {
+        if (!isMatchPlay(g)) return g.sides.map { "" }
+        val s = g.matchStatus()
+        val d = s.decision
+        return when {
+            d != null -> g.sides.indices.map { if (it == d.winner) (if (d.toPlay == 0) "${d.margin} Up" else "${d.margin} & ${d.toPlay}") else "" }
+            s.played == 0 -> g.sides.map { "" }
+            s.lead == 0 -> g.sides.map { "=" }
+            else -> g.sides.indices.map { if (it == (if (s.lead > 0) 0 else 1)) "${abs(s.lead)} Up" else "" }
+        }
+    }
+
+    /** Camp qui mène le match (0 ou 1), -1 en cas d'égalité, avant le premier trou ou en stroke play. */
+    fun leadingSide(g: Game): Int {
+        if (!isMatchPlay(g)) return -1
+        val s = g.matchStatus()
+        s.decision?.let { return it.winner }
+        return when {
+            s.lead > 0 -> 0
+            s.lead < 0 -> 1
+            else -> -1
+        }
+    }
+
+    /** « 5 trous à jouer » en match play tant que le match n'est pas joué ; vide sinon. */
+    fun remainingText(g: Game): String {
+        if (!isMatchPlay(g) || g.isStopped) return ""
+        val s = g.matchStatus()
+        if (s.decision != null || s.remaining == 0) return ""
+        return if (s.remaining == 1) "1 trou à jouer" else "${s.remaining} trous à jouer"
+    }
 
     /** Libellé de chaque balle à saisir (code joueur, ou codes de l'équipe). */
     fun ballLabels(g: Game): List<String> =
@@ -559,7 +614,10 @@ class GolfApp(val store: GolfStore) {
     fun exportJson(): String = store.exportJson()
 
     @Throws(StoreException::class)
-    fun importJson(text: String) = change { store.importJson(text) }
+    fun importJson(text: String) = change {
+        store.importJson(text)
+        store.purgeDeletedGames()
+    }
 
     // ---- Utilitaires ----
 

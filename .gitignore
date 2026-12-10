@@ -17,3 +17,5 @@ iosApp/Pods/
 
 # Projet Xcode généré par XcodeGen
 iosApp/ChcuScore.xcodeproj/
+iosApp/ChcuScore/Info.plist
+iosApp/ChcuScore/ChcuScore.entitlements

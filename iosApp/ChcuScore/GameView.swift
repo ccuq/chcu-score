@@ -16,10 +16,15 @@ struct GameView: View {
         if let g = model.read({ $0.game(id: gameId) }) {
             let count = Int(model.read { $0.holeCount(g: g) })
             VStack(spacing: 0) {
-                StatusBanner(game: g)
+                // En match play, l'état du match s'affiche à côté du camp qui mène, sur la page du trou.
+                if !model.read({ $0.isMatchPlay(g: g) }) {
+                    StatusBanner(game: g)
+                }
                 TabView(selection: $hole) {
                     ForEach(0..<count, id: \.self) { i in
-                        HoleView(game: g, hole: i, isLast: i == count - 1, onNext: {
+                        HoleView(game: g, hole: i, isLast: i == count - 1, onPrevious: {
+                            if i > 0 { withAnimation { hole = i - 1 } }
+                        }, onNext: {
                             if i < count - 1 {
                                 withAnimation { hole = i + 1 }
                             } else {
@@ -28,7 +33,10 @@ struct GameView: View {
                         }, onFinish: {
                             // Dernier trou : on termine la partie et on revient à la liste.
                             error = model.write { _ = try $0.stopGame(gameId: gameId) }
-                            if error == nil { dismiss() }
+                            if error == nil {
+                                model.backup()
+                                dismiss()
+                            }
                         })
                         .tag(i)
                     }
@@ -69,6 +77,7 @@ struct GameView: View {
             .confirmationDialog("Terminer la partie maintenant ?", isPresented: $confirmStop, titleVisibility: .visible) {
                 Button("Terminer la partie", role: .destructive) {
                     error = model.write { _ = try $0.stopGame(gameId: gameId) }
+                    if error == nil { model.backup() }
                 }
             } message: {
                 Text("Le résultat sera figé aux trous déjà joués. Vous pourrez reprendre la partie depuis ce même menu.")
@@ -121,6 +130,7 @@ struct HoleView: View {
     let game: Game
     let hole: Int
     let isLast: Bool
+    let onPrevious: () -> Void
     let onNext: () -> Void
     let onFinish: () -> Void
     @State private var error: String?
@@ -136,6 +146,12 @@ struct HoleView: View {
                     Text(model.read { $0.holeSubtitle(g: game, hole: h) })
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
+                    let remaining = model.read { $0.remainingText(g: game) }
+                    if !remaining.isEmpty {
+                        Text(remaining)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .padding(.top)
 
@@ -159,13 +175,27 @@ struct HoleView: View {
                     .font(.headline)
                     .frame(minHeight: 24)
 
-                Button(action: onNext) {
-                    Label(isLast ? "Carte de score" : "Trou suivant",
-                          systemImage: isLast ? "list.number" : "arrow.right")
-                        .frame(maxWidth: .infinity)
+                HStack(spacing: 12) {
+                    if hole > 0 {
+                        Button(action: onPrevious) {
+                            Label("Trou précédent", systemImage: "arrow.left")
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.bordered)
+                        .controlSize(.large)
+                    }
+                    Button(action: onNext) {
+                        Label(isLast ? "Carte de score" : "Trou suivant",
+                              systemImage: isLast ? "list.number" : "arrow.right")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
 
                 let decided = model.read { $0.isMatchDecided(g: game) }
                 if (isLast || decided) && !model.read({ $0.isStopped(g: game) }) {
@@ -194,8 +224,9 @@ struct HoleView: View {
         let labels = model.read { $0.ballLabels(g: game) }
         let colors = model.read { $0.ballColors(g: game) }
         let par = Int(model.read { $0.holePar(g: game, hole: h) })
-        let winner = Int(model.read { $0.holeWinner(g: game, hole: h) })
         let ballSides = model.read { $0.ballSides(g: game) }.map { Int($0.intValue) }
+        let leads = model.read { $0.sideLeadTexts(g: game) }
+        let leader = Int(model.read { $0.leadingSide(g: game) })
         return VStack(spacing: 12) {
             ForEach(labels.indices, id: \.self) { b in
                 StrokeRow(
@@ -203,7 +234,8 @@ struct HoleView: View {
                     colorHex: colors[b],
                     value: Int(model.read { $0.scoreValue(g: game, ball: Int32(b), hole: h) }),
                     par: par,
-                    isWinner: winner == ballSides[b]
+                    lead: leads.indices.contains(ballSides[b]) ? leads[ballSides[b]] : "",
+                    isLeading: leader == ballSides[b]
                 ) { newValue in
                     error = model.write {
                         _ = try $0.setScore(gameId: game.id, ball: Int32(b), hole: h, value: Int32(newValue))
@@ -218,14 +250,17 @@ struct HoleView: View {
     private var resultButtons: some View {
         let names = model.read { $0.sideNames(g: game) }
         let current = Int(model.read { $0.outcomeValue(g: game, hole: h) })
+        let leads = model.read { $0.sideLeadTexts(g: game) }
+        let leader = Int(model.read { $0.leadingSide(g: game) })
         return VStack(spacing: 12) {
-            outcomeButton(names[0], value: 0, current: current)
+            outcomeButton(names[0], value: 0, current: current, lead: leads[0], isLeading: leader == 0)
             outcomeButton("Trou partagé", value: 2, current: current)
-            outcomeButton(names[1], value: 1, current: current)
+            outcomeButton(names[1], value: 1, current: current, lead: leads[1], isLeading: leader == 1)
         }
     }
 
-    private func outcomeButton(_ title: String, value: Int, current: Int) -> some View {
+    /// Bouton de résultat du trou ; à côté du nom du camp, l'état du match (« 2 Up », « = »).
+    private func outcomeButton(_ title: String, value: Int, current: Int, lead: String = "", isLeading: Bool = false) -> some View {
         let selected = current == value
         return Button {
             error = model.write {
@@ -234,6 +269,9 @@ struct HoleView: View {
         } label: {
             HStack {
                 Text(title).font(.title3.bold())
+                if !lead.isEmpty {
+                    LeadBadge(text: lead, isLeading: isLeading)
+                }
                 Spacer()
                 if selected { Image(systemName: "checkmark.circle.fill") }
             }
@@ -242,8 +280,34 @@ struct HoleView: View {
         }
         .buttonStyle(.bordered)
         .tint(selected ? .green : .secondary)
+        .overlay {
+            if isLeading {
+                RoundedRectangle(cornerRadius: 12).stroke(Color.leadHighlight, lineWidth: 2)
+            }
+        }
         .sensoryFeedback(.selection, trigger: selected)
     }
+}
+
+/// État du match à côté du nom d'un camp : « 2 Up » en vert pour le camp qui mène, « = » en cas d'égalité.
+struct LeadBadge: View {
+    let text: String
+    let isLeading: Bool
+
+    var body: some View {
+        Text(text)
+            .font(.headline.bold())
+            .monospacedDigit()
+            .padding(.horizontal, 8)
+            .padding(.vertical, 2)
+            .foregroundStyle(isLeading ? Color.leadHighlight : Color.secondary)
+            .background(Capsule().fill(isLeading ? Color.leadHighlight.opacity(0.18) : Color.secondary.opacity(0.12)))
+    }
+}
+
+extension Color {
+    /// Vert de mise en évidence du camp qui mène, lisible en mode clair comme en mode sombre.
+    static let leadHighlight = Color(.systemGreen)
 }
 
 /// Une balle : − / coups / +. Toucher « – » inscrit le par.
@@ -252,7 +316,10 @@ struct StrokeRow: View {
     let colorHex: String
     let value: Int
     let par: Int
-    let isWinner: Bool
+    /// État du match à côté du camp (« 2 Up », « = »), vide sinon.
+    let lead: String
+    /// Vrai si le camp de cette balle mène le match : la case est mise en évidence.
+    let isLeading: Bool
     let onChange: (Int) -> Void
 
     private var reference: Int { par > 0 ? par : 3 }
@@ -262,7 +329,9 @@ struct StrokeRow: View {
             HStack(spacing: 6) {
                 ColorDot(hex: colorHex)
                 Text(label).font(.headline)
-                if isWinner { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                if !lead.isEmpty {
+                    LeadBadge(text: lead, isLeading: isLeading)
+                }
             }
             HStack(spacing: 28) {
                 stepButton("minus") {
@@ -283,7 +352,18 @@ struct StrokeRow: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
-        .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 18))
+        .background {
+            if isLeading {
+                RoundedRectangle(cornerRadius: 18).fill(Color.leadHighlight.opacity(0.15))
+            } else {
+                RoundedRectangle(cornerRadius: 18).fill(.fill.tertiary)
+            }
+        }
+        .overlay {
+            if isLeading {
+                RoundedRectangle(cornerRadius: 18).stroke(Color.leadHighlight, lineWidth: 2)
+            }
+        }
         .sensoryFeedback(.selection, trigger: value)
     }
 

@@ -3,7 +3,7 @@
 ## 1. Préparer le Mac (une seule fois)
 
 1. Installer **Xcode** depuis l'App Store, l'ouvrir une première fois et laisser s'installer les composants iOS.
-2. Xcode > Réglages > Comptes : ajouter son Apple ID (un compte gratuit suffit).
+2. Xcode > Réglages > Comptes : ajouter son Apple ID. Il faut un compte développeur Apple payant : la sauvegarde automatique sur iCloud ne fonctionne pas avec un compte gratuit.
 3. Dans le Terminal, avec [Homebrew](https://brew.sh) :
 
    ```sh
@@ -25,16 +25,18 @@ open ChcuScore.xcodeproj
 
 ## 3. Lancer sur l'iPhone
 
-1. Dans Xcode, cliquer sur le projet **ChcuScore** > cible **ChcuScore** > onglet **Signing & Capabilities** : choisir sa *Personal Team*.
+1. Dans Xcode, cliquer sur le projet **ChcuScore** > cible **ChcuScore** > onglet **Signing & Capabilities** : choisir son équipe (celle du compte payant, pas la *Personal Team*).
    Pour ne pas avoir à la re-choisir après chaque `xcodegen`, relever son identifiant d'équipe (Build Settings > rechercher « Development Team », 10 caractères) et l'ajouter à son `~/.zshrc` :
    `export CHCUSCORE_TEAM=XXXXXXXXXX`
-   Si Xcode refuse l'identifiant `fr.chcu.chcuscore`, le modifier (par exemple en ajoutant ses initiales à la fin).
+   Si Xcode refuse l'identifiant `fr.chcu.chcuscore`, le modifier dans `iosApp/project.yml` (par exemple en ajoutant ses initiales à la fin), ainsi que le conteneur `iCloud.fr.chcu.chcuscore` du même fichier, puis relancer `xcodegen`.
 2. Brancher l'iPhone, le choisir en haut de la fenêtre comme destination, puis cliquer sur ▶ (⌘R).
 3. Au premier lancement : sur l'iPhone, Réglages > Général > VPN et gestion de l'appareil > faire confiance au développeur.
 
 La première compilation est longue (plusieurs minutes) : Gradle télécharge le compilateur Kotlin pour iOS. Les suivantes sont rapides.
 
-Avec un Apple ID gratuit, l'appli expire au bout de 7 jours : il suffit de la relancer depuis Xcode. Les données sont conservées.
+L'installation est valable un an ; il suffit ensuite de relancer l'appli depuis Xcode. Les données sont conservées.
+
+À la première compilation, Xcode déclare chez Apple le conteneur iCloud `iCloud.fr.chcu.chcuscore`. Si l'onglet **Signing & Capabilities** signale un problème dans la section iCloud, cocher ce conteneur (ou le créer avec **+**), puis relancer.
 
 ## En cas d'erreur
 

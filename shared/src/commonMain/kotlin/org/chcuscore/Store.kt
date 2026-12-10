@@ -68,6 +68,7 @@ class GolfStore(
                 g.id, g.created_at, g.course_id, g.course_name, holes, GameMode.valueOf(g.mode), sides,
                 g.pair_format?.let(PairFormat::valueOf), emptyList(), ScoringMode.valueOf(g.scoring),
                 stoppedAt = g.stopped_at,
+                deletedAt = g.deleted_at,
             )
             if (draft.scoring == ScoringMode.HOLE_RESULT) {
                 val outcomes = MutableList<HoleOutcome?>(holes.size) { null }
@@ -159,8 +160,11 @@ class GolfStore(
 
     // ---- Parties ----
 
-    /** Parties, les plus récentes d'abord. */
-    val games: List<Game> get() = data.games
+    /** Parties non supprimées, les plus récentes d'abord. */
+    val games: List<Game> get() = data.games.filterNot { it.isDeleted }
+
+    /** Parties supprimées, encore rétablissables, les plus récemment supprimées d'abord. */
+    val deletedGames: List<Game> get() = data.games.filter { it.isDeleted }.sortedByDescending { it.deletedAt }
 
     fun game(id: String): Game? = data.games.firstOrNull { it.id == id }
 
@@ -187,7 +191,7 @@ class GolfStore(
     }
 
     private fun writeGame(g: Game) {
-        q.insertGame(GameRow(g.id, g.createdAt, g.courseId, g.courseName, g.mode.name, g.pairFormat?.name, g.scoring.name, g.stoppedAt))
+        q.insertGame(GameRow(g.id, g.createdAt, g.courseId, g.courseName, g.mode.name, g.pairFormat?.name, g.scoring.name, g.stoppedAt, g.deletedAt))
         g.holes.forEach { h ->
             q.insertGameHole(
                 GameHoleRow(g.id, h.order.toLong(), h.tour.toLong(), h.loopId, h.loopName, h.number.toLong(), h.par?.toLong(), h.strokeIndex.toLong()),
@@ -253,16 +257,40 @@ class GolfStore(
         return game(id)!!
     }
 
+    /** Supprime la partie : elle est masquée, puis effacée par [purgeDeletedGames] après [DELETED_RETENTION_MS]. */
     fun removeGame(id: String) {
-        q.transaction {
-            q.deleteGameOutcomes(id)
-            q.deleteGameScores(id)
-            q.deleteGameSides(id)
-            q.deleteGameHoles(id)
-            q.deleteGame(id)
-        }
+        q.setGameDeleted(clock(), id)
         refresh()
     }
+
+    /** Rétablit une partie supprimée. */
+    @Throws(StoreException::class)
+    fun restoreGame(id: String): Game {
+        game(id) ?: throw StoreException("Partie introuvable.")
+        q.setGameDeleted(null, id)
+        refresh()
+        return game(id)!!
+    }
+
+    /** Efface définitivement les parties supprimées depuis plus de deux mois ; renvoie leur nombre. */
+    fun purgeDeletedGames(): Int {
+        val expired = q.expiredGames(clock() - DELETED_RETENTION_MS).executeAsList()
+        if (expired.isEmpty()) return 0
+        q.transaction { expired.forEach(::eraseGame) }
+        refresh()
+        return expired.size
+    }
+
+    private fun eraseGame(id: String) {
+        q.deleteGameOutcomes(id)
+        q.deleteGameScores(id)
+        q.deleteGameSides(id)
+        q.deleteGameHoles(id)
+        q.deleteGame(id)
+    }
+
+    /** Vrai si l'appli ne contient encore aucune donnée (ni joueur, ni parcours, ni partie). */
+    val isEmpty: Boolean get() = data.players.isEmpty() && data.courses.isEmpty() && data.games.isEmpty()
 
     /** Nom d'un camp pour l'affichage : codes des joueurs (« CHCU & DANO »). */
     fun sideName(side: Side): String = side.playerIds.joinToString(" & ") { player(it)?.code ?: "?" }
@@ -290,6 +318,9 @@ class GolfStore(
     }
 
     companion object {
+        /** Durée pendant laquelle une partie supprimée reste rétablissable : 60 jours. */
+        const val DELETED_RETENTION_MS: Long = 60L * 24 * 3600 * 1000
+
         val json = Json {
             ignoreUnknownKeys = true
             encodeDefaults = true

@@ -4,11 +4,27 @@ import Shared
 @main
 struct ChcuScoreApp: App {
     @State private var model = AppModel()
+    @Environment(\.scenePhase) private var scenePhase
+    /// Apparence choisie dans les Réglages : 0 = automatique (réglage de l'iPhone), 1 = clair, 2 = sombre.
+    @AppStorage("appearance") private var appearance = 0
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(model)
+                .preferredColorScheme(colorScheme)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Sauvegarde automatique quand on quitte l'appli.
+            if phase == .background { model.backup() }
+        }
+    }
+
+    private var colorScheme: ColorScheme? {
+        switch appearance {
+        case 1: return .light
+        case 2: return .dark
+        default: return nil
         }
     }
 }
@@ -36,10 +52,59 @@ final class AppModel {
             return error.localizedDescription
         }
     }
+
+    // MARK: Sauvegarde
+
+    /// Incrémenté après chaque sauvegarde, pour rafraîchir les Réglages.
+    private(set) var backupRevision = 0
+
+    var lastBackup: (date: Date, inICloud: Bool)? {
+        _ = backupRevision
+        return BackupStore.shared.last
+    }
+
+    /// Sauvegarde automatique ; rien n'est écrit tant que l'appli est vide, pour ne pas écraser une sauvegarde existante.
+    func backup(completion: ((String?) -> Void)? = nil) {
+        guard !app.isEmpty() else {
+            completion?(nil)
+            return
+        }
+        BackupStore.shared.save(app.exportJson()) { [weak self] error in
+            self?.backupRevision += 1
+            completion?(error?.localizedDescription)
+        }
+    }
+
+    /// Remplace toutes les données par la sauvegarde du fichier ; renvoie le message d'erreur éventuel.
+    func restore(from url: URL, completion: @escaping (String?) -> Void) {
+        let scoped = url.startAccessingSecurityScopedResource()
+        BackupStore.shared.read(url) { [weak self] result in
+            if scoped { url.stopAccessingSecurityScopedResource() }
+            guard let self else { return }
+            switch result {
+            case .success(let text):
+                completion(self.write { try $0.importJson(text: text) })
+            case .failure(let error):
+                completion(error.localizedDescription)
+            }
+        }
+    }
 }
 
 struct RootView: View {
+    @Environment(AppModel.self) private var model
+    @AppStorage("welcomeDone") private var welcomeDone = false
+
     var body: some View {
+        if !welcomeDone && model.read({ $0.isEmpty() }) {
+            // Premier lancement sans données : restaurer une sauvegarde ou commencer avec une appli vide.
+            WelcomeView { welcomeDone = true }
+        } else {
+            tabs
+        }
+    }
+
+    private var tabs: some View {
         TabView {
             GamesView()
                 .tabItem { Label("Parties", systemImage: "flag") }

@@ -88,8 +88,12 @@ data class Game(
     val outcomes: List<HoleOutcome?> = emptyList(),
     /** Horodatage de l'arrêt avant la fin ; null si la partie n'a pas été arrêtée. */
     val stoppedAt: Long? = null,
+    /** Horodatage de la suppression ; null si la partie n'est pas supprimée. */
+    val deletedAt: Long? = null,
 ) {
     val isStopped: Boolean get() = stoppedAt != null
+
+    val isDeleted: Boolean get() = deletedAt != null
 
     val balls: List<Ball>
         get() {
