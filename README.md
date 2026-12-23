@@ -3,20 +3,26 @@
 Appli mobile de saisie de score de golf, pensée d'abord pour le **match play** sur les petits parcours (compacts, 9 trous, départs en shotgun).
 
 - Joueurs désignés par un code court (CHCU, DANO…), parties de 1 à 4 joueurs.
-- Match play (1 contre 1, 1 contre 2, 2 contre 2 en scramble, meilleure balle ou foursome) ou stroke play brut.
+- Match play (1 contre 1, 1 contre 2, 2 contre 2 ; camps de deux en scramble, meilleure balle ou foursome) ou stroke play brut.
 - Parcours de 9, 9+9 ou 18 trous, départ sur n'importe quel trou.
 - Carte de score, état du match en direct, envoi du résultat par mail ou message.
 
-Le détail fonctionnel est dans [docs/cahier-des-charges-v1.md](docs/cahier-des-charges-v1.md).
+## État
+
+- **iPhone** : première version en service.
+- **Android** : à venir.
+
+## Documentation
+
+- [Cahier des charges V1](docs/cahier-des-charges-v1.md) : version de référence du détail fonctionnel.
+- [Installation sur iPhone](docs/installation-iphone.md).
 
 ## Technique
 
-Kotlin Multiplatform : la logique métier (calcul du match play, classements, coups rendus) est partagée ; les écrans sont natifs, SwiftUI sur iPhone (puis Apple Watch) et Jetpack Compose sur Android.
+Kotlin Multiplatform : logique partagée, écrans natifs.
 
-## Structure
-
-- `shared/` : logique partagée en Kotlin (codes joueurs, parcours et ordre des trous, match play, stroke play) et stockage dans une base SQLite (SQLDelight), avec ses tests. Le schéma est dans `shared/src/commonMain/sqldelight/`.
-- `iosApp/` : écrans SwiftUI de l'appli iPhone ; le projet Xcode est généré par XcodeGen à partir de `iosApp/project.yml`.
+- `shared/` : logique en Kotlin (codes joueurs, parcours et ordre des trous, match play, stroke play) et stockage SQLite (SQLDelight), avec ses tests. Le schéma est dans `shared/src/commonMain/sqldelight/`.
+- `iosApp/` : écrans SwiftUI ; le projet Xcode est généré par XcodeGen à partir de `iosApp/project.yml`.
 - `androidApp/` (à venir) : écrans Jetpack Compose.
 
 Lancer les tests de la logique partagée :
@@ -24,10 +30,6 @@ Lancer les tests de la logique partagée :
 ```sh
 ./gradlew :shared:jvmTest
 ```
-
-## État
-
-Cahier des charges V1 validé, logique partagée et stockage SQLite en place et testés. Première version des écrans iPhone, à compiler sur un Mac : voir [docs/installation-iphone.md](docs/installation-iphone.md).
 
 ## Licence
 
